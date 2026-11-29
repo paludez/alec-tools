@@ -1,5 +1,5 @@
--- Start and end of a viewport tool (Measure*, Measure Angle): its drawing callback and its Ctrl watcher (lib/ctrlKey.ms; a tool with a
--- Ctrl switch calls AlecTools_ctrlSeen() first thing in its freeMove and mouseMove).
+-- Start and end of a viewport tool (Measure*, Measure Angle, Create Box): its drawing callback, its Ctrl watcher (lib/ctrlKey.ms; a tool with a
+-- Ctrl switch calls AlecTools_ctrlSeen() first thing in its freeMove and mouseMove), and a click of the running tool on a caddy.
 -- One tool runs at a time; the running one's callback is kept here, so AlecTools_load can end it before the purge orphans it.
 
 global AlecTools_toolDraw = undefined
@@ -31,4 +31,22 @@ fn AlecTools_beginOverlayTool drawFn ctrlAction =
 	AlecTools_toolDraw = drawFn
 	registerRedrawViewsCallback drawFn
 	if ctrlAction != undefined do AlecTools_watchCtrl ctrlAction
+)
+
+-- true while a running tool hands a click on the caddy on (AlecTools_caddyClick); a stop asked then waits for the tool's #stop
+global AlecTools_inCaddyClick = false
+global AlecTools_caddyStopAsked = false
+
+-- a click of a running tool on the caddy (the tool holds the mouse) clicks the caddy's button there. Gives undefined when the click
+-- was not on the caddy, #stop when that button asked the tool to stop (an option changed, the caddy closed), else #done
+fn AlecTools_caddyClick =
+(
+	if not (AlecTools_overCaddy()) then undefined
+	else
+	(
+		AlecTools_inCaddyClick = true
+		try ((python.import "AlecTools_caddy").click_caddy()) catch (AlecTools_inCaddyClick = false; throw())
+		AlecTools_inCaddyClick = false
+		if AlecTools_caddyStopAsked then #stop else #done
+	)
 )

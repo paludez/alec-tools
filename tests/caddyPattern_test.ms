@@ -71,7 +71,15 @@ def cp_tags():
 def cp_hide_hint():
     AlecTools_caddy.hide_hint('Select objects first')
     rt.CP_value = True
+
+# stands in for the mouse during a real run: a Qt timer keeps firing while a tool waits, a redraw callback only when a viewport redraws
+cp_timer = QtCore.QTimer()
+cp_timer.setInterval(100)
+cp_timer.timeout.connect(lambda: rt.CP_tick())
 "
+
+global CP_driver = undefined
+fn CP_tick = if CP_driver != undefined do CP_driver()
 
 fn CP_hintTest tl call =
 (
@@ -191,16 +199,28 @@ CP_check "MidBetween Esc ends the session" (AlecMidBetween_active == undefined)
 python.ExecuteFile (AlecTools_path "tools/measureAngleCaddy.py")
 CP_escTest "MeasureAngle" "MeasureAngle" true
 
-fileIn (AlecTools_path "tools/grab.ms")
+-- the create tools: the caddy of every type
+fileIn (AlecTools_path "tools/createBox.ms")
+fileIn (AlecTools_path "tools/createCylinder.ms")
+for family in #(#("CreateBox", AlecCreateBox_shapes()), #("CreateCylinder", AlecCreateCylinder_shapes())) do
+	for shape in family[2] do
+	(
+		AlecTools_createShape = shape
+		AlecTools_createTyped = #()
+		python.ExecuteFile (AlecTools_path ("tools/" + shape.caddy))
+		CP_escTest (family[1] + " " + shape.name) family[1] true
+	)
+
+fileIn (AlecTools_path "tools/typeTransform.ms")
 for mode in #(#move, #rotate, #scale) do
 (
 	select CP_boxes
 	local before = CP_boxes[1].transform
-	AlecGrab_run mode
-	AlecGrab_preview [50, 50, 50]
-	CP_check ((AlecGrab_name()) + " preview changes the selection") (CP_boxes[1].transform != before)
-	CP_escTest (AlecGrab_name()) (AlecGrab_name()) true
-	CP_check ((AlecGrab_name()) + " Esc puts the selection back") (CP_boxes[1].transform == before)
+	AlecTypeTransform_run mode
+	AlecTypeTransform_preview [50, 50, 50]
+	CP_check ((AlecTypeTransform_name()) + " preview changes the selection") (CP_boxes[1].transform != before)
+	CP_escTest (AlecTypeTransform_name()) (AlecTypeTransform_name()) true
+	CP_check ((AlecTypeTransform_name()) + " Esc puts the selection back") (CP_boxes[1].transform == before)
 )
 
 select CP_boxes
@@ -220,13 +240,13 @@ CP_check "Move to Layer opens" ((CP_py "cp_layer_popup()") == 1)
 python.ExecuteFile (AlecTools_path "tools/transformPopup.py")
 CP_escTest "Transform Popup" "Transform Popup" true
 python.ExecuteFile (AlecTools_path "tools/createPopup.py")
-CP_escTest "Create Popup" "Create Popup" true
+CP_escTest "Material Create" "Material Create" true
 python.ExecuteFile (AlecTools_path "tools/maxSettings.py")
 CP_escTest "Max Settings" "Max Settings" true
 python.ExecuteFile (AlecTools_path "tools/toolbarEditor.py")
 CP_escTest "Toolbar Editor" "Toolbar Editor" true
 
--- the real runs, with the mouse replaced by a redraw callback that acts once a tool is running (a tool waits for a click, so the run only returns
+-- the real runs, with the mouse replaced by a timer (CP_tick) that acts once a tool is running (a tool waits for a click, so the run only returns
 -- when it ends). BBox / Distribute: the click tool is paused once (a pick), then a left click is OK. Measure Angle: an option changes once
 -- (Faces), then the measurement ends as a right click would
 global CP_step = 0
@@ -241,7 +261,7 @@ fn CP_onClickTool =
 		if CP_step == 1 then AlecTools_clickPause()
 		else
 		(
-			unregisterRedrawViewsCallback CP_onClickTool
+			CP_driver = undefined
 			(python.import "AlecTools_caddy").accept_open()
 			max select
 		)
@@ -261,7 +281,7 @@ fn CP_onMeasure =
 		else if CP_step == 1 and AlecMeasureAngle_mode == #faces do
 		(
 			CP_step = 2
-			unregisterRedrawViewsCallback CP_onMeasure
+			CP_driver = undefined
 			CP_mode = AlecMeasureAngle_mode as string
 			max select
 		)
@@ -272,9 +292,11 @@ fn CP_realRun label runFn callback =
 (
 	CP_step = 0
 	CP_seen = 0
-	registerRedrawViewsCallback callback
+	CP_driver = callback
+	python.Execute "cp_timer.start()"
 	local err = try (runFn(); "") catch (getCurrentException())
-	unregisterRedrawViewsCallback callback
+	python.Execute "cp_timer.stop()"
+	CP_driver = undefined
 	CP_check (label + " real run returns without an error " + err) (err == "")
 	CP_check (label + " real run: tool restarted once, ended") (CP_step >= 2)
 	CP_check (label + " real run: caddy closed") (AlecTools_caddyOpen == "")

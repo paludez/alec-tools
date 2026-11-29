@@ -13,31 +13,14 @@ global AlecMeasureAngle_overlay = undefined
 
 -- true while the tools are stopped on purpose (an option changed, the caddy closing): that is no end of the measurement
 global AlecMeasureAngle_stopping = false
--- true while a running tool hands a click on the caddy on (AlecMeasureAngle_caddyClick); a stop asked then waits for the tool's #stop
-global AlecMeasureAngle_inClick = false
-global AlecMeasureAngle_stopAsked = false
 -- #(what, plane) when an option changed: the loop in AlecMeasureAngle_run starts the measurement again once the old one has stopped
 global AlecMeasureAngle_wanted = undefined
 
 -- a measurement ended by a right click closes the caddy
 fn AlecMeasureAngle_ended =
 (
-	if not AlecMeasureAngle_stopping and not AlecMeasureAngle_stopAsked and AlecMeasureAngle_wanted == undefined do AlecTools_closeCaddy()
-	AlecMeasureAngle_stopAsked = false
-)
-
--- a click of a running tool on the caddy (the tool holds the mouse) clicks the caddy's button there. Gives undefined when the click
--- was not on the caddy, #stop when that button asked the measurement to stop (an option changed, the caddy closed), else #done
-fn AlecMeasureAngle_caddyClick =
-(
-	if not (AlecTools_overCaddy()) then undefined
-	else
-	(
-		AlecMeasureAngle_inClick = true
-		try ((python.import "AlecTools_caddy").click_caddy()) catch (AlecMeasureAngle_inClick = false; throw())
-		AlecMeasureAngle_inClick = false
-		if AlecMeasureAngle_stopAsked then #stop else #done
-	)
+	if not AlecMeasureAngle_stopping and not AlecTools_caddyStopAsked and AlecMeasureAngle_wanted == undefined do AlecTools_closeCaddy()
+	AlecTools_caddyStopAsked = false
 )
 
 fn AlecMeasureAngle_draw = if AlecMeasureAngle_overlay != undefined do AlecTools_drawOverlay AlecMeasureAngle_overlay
@@ -53,25 +36,6 @@ fn AlecMeasureAngle_between u v =
 fn AlecMeasureAngle_format a =
 (
 	(formattedPrint a format:".1f") + " deg / " + (formattedPrint (180.0 - a) format:".1f") + " deg"
-)
-
--- the closest points of the lines through p1 p2 and p3 p4: #(on the first, on the second), or undefined when they are parallel
-fn AlecMeasureAngle_closest p1 p2 p3 p4 =
-(
-	local u = p2 - p1
-	local v = p4 - p3
-	local w = p1 - p3
-	local a = dot u u
-	local b = dot u v
-	local c = dot v v
-	local den = a * c - b * b
-	if den < 1e-9 * a * c then undefined
-	else
-	(
-		local d = dot u w
-		local e = dot v w
-		#(p1 + u * ((b * e - c * d) / den), p3 + v * ((a * e - b * d) / den))
-	)
 )
 
 -- a line from the end of the segment a b nearest to p, out to p, when p is outside the segment
@@ -103,7 +67,7 @@ fn AlecMeasureAngle_linesOverlay points =
 		local v = points[4] - points[3]
 		if length u > 0.0001 and length v > 0.0001 do
 		(
-			local c = AlecMeasureAngle_closest points[1] points[2] points[3] points[4]
+			local c = AlecTools_closestOnLines points[1] points[2] points[3] points[4]
 			if c == undefined then
 				append ov.labels #((points[1] + points[2] + points[3] + points[4]) / 4, "parallel")
 			else
@@ -207,7 +171,7 @@ tool AlecMeasureAngle_tool
 	-- the first click comes twice, on press (1) and on release (2): the release is skipped
 	on mousePoint clickno do if clickno != 2 do
 	(
-		local c = AlecMeasureAngle_caddyClick()
+		local c = AlecTools_caddyClick()
 		if c != undefined then c
 		else
 		(

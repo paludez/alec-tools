@@ -1,7 +1,7 @@
 macroScript UsePivotPointCenter
 category:"Alec Tools"
-toolTip:"Use Pivot Point Center"
-buttonText:"Use Pivot Point Center"
+toolTip:"Pivot - Center"
+buttonText:"Pivot - Center"
 iconName:":/Icons/MainUI/UsePivotPointCenter_24.png"
 (
 	on isChecked do getCoordCenter() == #local

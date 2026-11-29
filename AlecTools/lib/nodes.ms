@@ -89,6 +89,30 @@ fn AlecTools_hasAncestorIn node nodes =
 -- the nodes that move on their own: a node with an ancestor in nodes follows it
 fn AlecTools_topLevel nodes = for n in nodes where not (AlecTools_hasAncestorIn n nodes) collect n
 
+-- the selected nodes a tool may move: no USD prims (no pos or scale to set), no node that follows a selected ancestor
+fn AlecTools_movableSelection = AlecTools_topLevel (for o in selection where not (AlecTools_isUsdPrim o) collect o)
+
+-- the world rotation (no translation) that turns the direction a onto the direction b; identity when a direction has no length or both are
+-- the same, 180 degrees about a fixed axis perpendicular to a when they are opposite
+fn AlecTools_rotationBetween a b =
+(
+	if (length a) < 0.001 or (length b) < 0.001 then matrix3 1
+	else
+	(
+		a = normalize a
+		b = normalize b
+		local d = dot a b
+		if d > 0.999999 then matrix3 1
+		else if d < -0.999999 then
+		(
+			local axis = cross a [0, 0, 1]
+			if (length axis) < 0.0001 do axis = cross a [1, 0, 0]
+			(angleAxis 180 (normalize axis)) as matrix3
+		)
+		else inverse ((angleAxis (acos d) (normalize (cross a b))) as matrix3)
+	)
+)
+
 -- where Max's Use Center turns or scales these nodes about: the center of their bounds (Selection Center), the world origin
 -- (Transform Coordinate Center), or undefined for each node's own pivot (Pivot Point Center)
 fn AlecTools_useCenter nodes = case getCoordCenter() of
@@ -101,6 +125,53 @@ fn AlecTools_useCenter nodes = case getCoordCenter() of
 -- applies the world matrix m (a rotation or a scale, no translation) to a node about a world point
 fn AlecTools_transformAbout n m center =
 	n.transform = n.transform * transMatrix (-center) * m * transMatrix center
+
+-- the vertices (a bitarray) of the sub-object selection of cur, the current object of the modify panel, at sub-object level level of node;
+-- edges and faces count by their vertices. undefined for a class without vertices to read (splines, other modifiers)
+fn AlecTools_selectedVerts cur node level =
+(
+	if classOf cur == Editable_Poly then
+	(
+		if level == 1 then polyop.getVertSelection node
+		else if level <= 3 then polyop.getVertsUsingEdge node (polyop.getEdgeSelection node)
+		else polyop.getVertsUsingFace node (polyop.getFaceSelection node)
+	)
+	else if classOf cur == Edit_Poly then
+	(
+		-- read through the edges and faces, not ConvertSelection, which would leave the user's vertex selection changed
+		if level == 1 then cur.GetSelection #Vertex
+		else if level <= 3 then
+		(
+			local verts = #{}
+			for e in cur.GetSelection #Edge do (verts[cur.GetEdgeVertex e 1 node:node] = true; verts[cur.GetEdgeVertex e 2 node:node] = true)
+			verts
+		)
+		else
+		(
+			local verts = #{}
+			for f in cur.GetSelection #Face do for i = 1 to cur.GetFaceDegree f node:node do verts[cur.GetFaceVertex f i node:node] = true
+			verts
+		)
+	)
+	else if classOf cur == Editable_Mesh then
+	(
+		if level == 1 then getVertSelection node
+		else if level == 2 then
+		(
+			-- edge e is side ((e - 1) mod 3) + 1 of face ((e - 1) / 3) + 1
+			local verts = #{}
+			for e in getEdgeSelection node do
+			(
+				local f = getFace node (((e - 1) / 3) + 1)
+				local k = ((mod (e - 1) 3) as integer) + 1
+				verts[f[k] as integer] = true
+				verts[f[((mod k 3) as integer) + 1] as integer] = true
+			)
+			verts
+		)
+		else meshop.getVertsUsingFace node (getFaceSelection node)
+	)
+)
 
 -- the object a node belongs to: the head of its closed group, or the node itself
 fn AlecTools_groupObject node =
@@ -135,4 +206,23 @@ fn AlecTools_objectAt screenPoint =
 (
 	local hit = AlecTools_surfaceAt screenPoint
 	if hit == undefined then undefined else AlecTools_groupObject hit[1]
+)
+
+-- the closest points of the lines through p1 p2 and p3 p4: #(on the first, on the second), or undefined when they are parallel
+fn AlecTools_closestOnLines p1 p2 p3 p4 =
+(
+	local u = p2 - p1
+	local v = p4 - p3
+	local w = p1 - p3
+	local a = dot u u
+	local b = dot u v
+	local c = dot v v
+	local den = a * c - b * b
+	if den < 1e-9 * a * c then undefined
+	else
+	(
+		local d = dot u w
+		local e = dot v w
+		#(p1 + u * ((b * e - c * d) / den), p3 + v * ((a * e - b * d) / den))
+	)
 )

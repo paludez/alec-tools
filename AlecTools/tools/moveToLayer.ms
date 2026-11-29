@@ -1,5 +1,5 @@
--- Move to Layer: the scene side of the popup in moveToLayer.py. Moves the selection into a layer (one undo step)
--- and creates layers. A closed group always moves whole.
+-- Move to Layer: the scene side of the popup in moveToLayer.py. Moves the selection into a layer (one undo step),
+-- hides layers, sets the current one and creates layers. A closed group always moves whole.
 
 -- the nodes that really move: each node lifted to the head of its closed group, plus every member of the groups
 fn AlecMoveToLayer_targets nodes =
@@ -23,42 +23,23 @@ fn AlecMoveToLayer_move nodes layer =
 	targets.count
 )
 
--- one of the popup's switches, undoable: what is #hide, #freeze or #render
-fn AlecMoveToLayer_toggle layer what =
-	undo "Move to Layer" on
-	(
-		case what of
-		(
-			#hide: layer.isHidden = not layer.isHidden
-			#freeze: layer.isFrozen = not layer.isFrozen
-			#render: layer.renderable = not layer.renderable
-		)
-	)
+-- the popup's eye, undoable; the sublayers of a layer follow it
+fn AlecMoveToLayer_toggleHidden layer =
+	undo "Move to Layer" on layer.isHidden = not layer.isHidden
 
 -- the layer made current, undoable
 fn AlecMoveToLayer_makeCurrent layer =
 	undo "Move to Layer" on layer.current = true
 
--- the layer called name (created when missing, under parent when parent is not undefined)
-fn AlecMoveToLayer_layer name parent =
-(
-	local layer = LayerManager.getLayerFromName name
-	if layer == undefined do
-	(
-		layer = LayerManager.newLayerFromName name
-		if parent != undefined do layer.setParent parent
-	)
-	layer
-)
-
--- moves nodes into the layer called name (created when missing) in one undo step with the creation; returns the layer
-fn AlecMoveToLayer_moveToNew nodes name parent =
+-- a new layer called name (under parent when parent is not undefined), undoable;
+-- undefined when the name is empty or taken (layer names ignore case)
+fn AlecMoveToLayer_create name parent =
 (
 	local layer
-	undo "Move to Layer" on
+	if name != "" do undo "Move to Layer" on
 	(
-		layer = AlecMoveToLayer_layer name parent
-		AlecMoveToLayer_move nodes layer
+		layer = LayerManager.newLayerFromName name
+		if layer != undefined and parent != undefined do layer.setParent parent
 	)
 	layer
 )

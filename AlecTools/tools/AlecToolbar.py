@@ -34,7 +34,7 @@ DEFAULTS = {
         SEPARATOR, SEPARATOR,
         "ReloadAlecTools", "EditToolbar", "IconBrowser", "MaxSettings",
         SEPARATOR,
-        "MidBetween", "Distribute", "BBox",
+        "MidBetween", "Distribute", "BBox", "CreateBox", "CreateCylinder", "AlignFaces",
         SEPARATOR,
         "SME_GetFromSelection", "MatchMaterial",
         SEPARATOR,
@@ -68,14 +68,14 @@ COORD_CENTER = {
 }
 
 # macros that open their caddy when they read AlecTools_wantsOptions(): right click on their button
-WITH_OPTIONS = {"UniversalConverter", "LightConverter"}
+WITH_OPTIONS = {"UniversalConverter", "MapConverter", "LightConverter"}
 
 # entries that are one button opening a drop-down list of macros; an item that opens its caddy on a right click opens it here too
 MENUS = {
     # an item that is a dict is a submenu; one with no items yet is shown disabled
     "ConvertersMenu": {"title": "Converters", "icon": "CreateTransitionFromTo_32.png", "items": [
         {"title": "Materials", "items": ["UniversalConverter"]},
-        {"title": "Maps", "items": []},
+        {"title": "Maps", "items": ["MapConverter"]},
         {"title": "Lights", "items": ["LightConverter"]},
         {"title": "USD", "items": ["UsdMaterialX"]},
     ]},
@@ -103,8 +103,6 @@ def default_names():
     return [name for name in DEFAULTS["buttons"] if name != SEPARATOR]
 
 
-# a saved toolbar keeps its buttons, but a default added since it was saved ("known" lists the defaults it has seen)
-# comes after a separator at the end, so an update brings new tools to a toolbar the user already edited
 def menu_macros(items):
     names = []
     for item in items:
@@ -112,11 +110,15 @@ def menu_macros(items):
     return names
 
 
+# a saved toolbar keeps its buttons, but a default added since it was saved ("known" lists the defaults it has seen) comes after a
+# separator at the end, and one that is no default any more goes, so an update changes a toolbar the user already edited too
 def load_config():
     config = json.loads(json.dumps(DEFAULTS))
     if os.path.isfile(config_file()):
         with open(config_file(), encoding="utf-8") as f:
             config.update(json.load(f))
+        gone = [n for n in config.get("known", []) if n not in default_names()]
+        config["buttons"] = [n for n in config["buttons"] if n not in gone]
         known = config.get("known", config["buttons"])
         new = [name for name in default_names() if name not in known]
         # a menu that is new goes to the start and takes the place of its items, if the saved toolbar has them as buttons of their own

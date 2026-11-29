@@ -7,7 +7,7 @@ and blue, as Max's gizmo.
 A value is applied when it is entered (Tab, or leaving the box). Enter or a left click in a viewport enters what is typed and closes
 (accept; the click selects nothing). A right click in a viewport or on an empty part of the caddy, Esc, the macro run again or its shortcut
 cancels: the objects go back to the transforms they had when the popup opened (ViewportClicks in lib/AlecTools_caddy.py).
-The shortcut of Grab, Rotate, Scale or Create Popup accepts and opens that one (AlecTools_switchTool, AlecTools_caddy.ToggleKey). It
+The shortcut of Move, Rotate, Scale or Material Create accepts and opens that one (AlecTools_switchTool, AlecTools_caddy.ToggleKey). It
 opens without the focus: click a box to type, Tab goes on. The help is the info icon at the top right of the Move frame.
 """
 
@@ -31,7 +31,7 @@ HELP = "\n".join([
     "Left click in a viewport: enter the value and close (the click selects nothing)",
     "Right click in a viewport or on an empty part: cancel, the objects go back to how they were when it opened",
     "Esc, or this tool's shortcut again: cancel",
-    "Shortcut of Grab, Rotate, Scale or Create Popup: accept and open that one",
+    "Shortcut of Move, Rotate, Scale or Material Create: accept and open that one",
     "Right click on a box: reset it (0, scale 100%); on a row's icon or letter: X, Y, Z together",
     "Middle drag on a box: ladder, left / right picks the step, up / down changes the value",
     "Middle drag on a row's icon or letter: X, Y, Z together",

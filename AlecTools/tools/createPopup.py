@@ -1,4 +1,4 @@
-"""Create Popup (Create Popup macro): a small panel at the mouse with three groups, Materials, Maps and Misc, each with its buttons in two
+"""Material Create (Material Create macro): a small panel at the mouse with three groups, Materials, Maps and Misc, each with its buttons in two
 columns. The logic is tools/create.ms. Over the Slate Material Editor a button makes the node at the mouse (a placeholder from the
 editor's own right click menu gives the position); what takes the selected nodes (see AlecCreate_composeTip in create.ms) goes next to
 them instead, and its button is highlighted with a tip saying what it does. Over a viewport it assigns a material to the selection. A
@@ -19,7 +19,7 @@ import smeCursor
 
 importlib.reload(smeCursor)
 
-SECTION = "Create Popup"
+SECTION = "Material Create"
 # the Add buttons of a group in this many columns
 COLUMNS = 2
 

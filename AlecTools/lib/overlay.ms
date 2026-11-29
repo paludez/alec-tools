@@ -3,8 +3,8 @@
 --   AlecTools_beginOverlayTool AlecX_draw ctrlAction ... AlecTools_endOverlayTool() (lib/overlayTool.ms, never the callback directly)
 -- The overlay is filled when something changes, not on every redraw. Lengths are written with units.formatValue (scene units).
 
--- boxes = #(bottom 4 corners, top 4 corners), lines = #(p1, p2), labels = #(point, text), #(point, text, pixel shift) or #(point, text, pixel shift, color),
--- points = world points drawn as markers that keep their size on screen, on top of the geometry (a pivot sits inside its object)
+-- boxes = #(bottom 4 corners, top 4 corners), lines = #(p1, p2) (in lineColor) or #(p1, p2, color), labels = #(point, text), #(point, text, pixel shift) or #(point, text, pixel shift, color),
+-- points = world points (in pointColor) or #(point, color), drawn as markers that keep their size on screen, on top of the geometry (a pivot sits inside its object)
 struct AlecTools_Overlay (boxes = #(), lines = #(), labels = #(), points = #(), boxColor = green, lineColor = yellow, textColor = yellow, pointColor = yellow, pointMarker = #bigBox)
 
 -- the box lo..hi of frame, as world corners
@@ -33,6 +33,20 @@ fn AlecTools_drawLabel p text col shift =
 	gw.hText s text color:col
 )
 
+-- an entry of ov.lines, in its own color when it has one
+fn AlecTools_drawLine ov l =
+(
+	gw.setColor #line (if l.count > 2 then l[3] else ov.lineColor)
+	gw.polyline #(l[1], l[2]) false
+)
+
+-- an entry of ov.points: a plain Point3, or #(point, color)
+fn AlecTools_drawPoint ov p =
+(
+	local plain = classOf p == Point3
+	gw.hMarker (gw.hTransPoint (if plain then p else p[1])) (ov.pointMarker) color:(if plain then ov.pointColor else p[2])
+)
+
 fn AlecTools_drawOverlay ov =
 (
 	gw.setTransform (matrix3 1)
@@ -43,9 +57,8 @@ fn AlecTools_drawOverlay ov =
 		gw.polyline b[2] true
 		for i = 1 to 4 do gw.polyline #(b[1][i], b[2][i]) false
 	)
-	gw.setColor #line ov.lineColor
-	for l in ov.lines do gw.polyline l false
-	for p in ov.points do gw.hMarker (gw.hTransPoint p) (ov.pointMarker) color:(ov.pointColor)
+	for l in ov.lines do AlecTools_drawLine ov l
+	for p in ov.points do AlecTools_drawPoint ov p
 	for t in ov.labels do AlecTools_drawLabel t[1] t[2] (if t.count > 3 then t[4] else ov.textColor) (if t.count > 2 then t[3] else [0, 0, 0])
 	gw.enlargeUpdateRect #whole
 	gw.updateScreen()

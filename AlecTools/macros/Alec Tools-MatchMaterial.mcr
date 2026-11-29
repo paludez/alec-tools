@@ -1,7 +1,7 @@
 macroScript MatchMaterial
 category:"Alec Tools"
-toolTip:"Match Material"
-buttonText:"Match Material"
+toolTip:"Material - Match"
+buttonText:"Material - Match"
 iconName:":/Icons/MaterialEditor/PickMaterialFromObject_24.png"
 (
 	on execute do

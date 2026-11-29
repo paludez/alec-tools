@@ -1,7 +1,7 @@
 macroScript MoveToLayer
 category:"Alec Tools"
-toolTip:"Move to Layer"
-buttonText:"Move to Layer"
+toolTip:"Layer - Move To"
+buttonText:"Layer - Move To"
 iconName:":/Icons/Layers/AddSelectionToCurrentLayer_24.png"
 (
 	on execute do

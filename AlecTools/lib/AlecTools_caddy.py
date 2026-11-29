@@ -41,9 +41,9 @@ COLORS = {
     "dark_text": "#202020",  # text on a light fill (the pick tag, a hovered OK)
 }
 # the colors of Max's transform gizmo, and the one for all three axes
-AXIS_COLORS = {"x": "#e05050", "y": "#60c060", "z": "#5080e0", "all": "#777777"}
+AXIS_COLORS = {"x": "#e05050", "y": "#60c060", "z": "#5080e0", "all": "#777777", "teal": "#00c8be"}
 
-# one look for every text box of the tools (caddies, the Grab caddy, the toolbar's fields): dark, rounded, white text
+# one look for every text box of the tools (caddies, the Move caddy, the toolbar's fields): dark, rounded, white text
 INPUT_STYLE = """
 QLineEdit {{ background: {chip}; color: {value}; border: none; border-radius: 3px; padding: 2px 4px;
     selection-background-color: {accent}; selection-color: {value}; }}
@@ -228,7 +228,9 @@ class LadderDrag:
         self.fields.drag_start()
         pos = self.ladder.open(press, screen)
         QtGui.QCursor.setPos(pos)
-        self.state = {"cursor": pos, "pointer": QtCore.QPoint(pos), "pixels": 0, "row": LADDER_START, "base": 0.0,
+        # hidden during the drag: it sits on the cell that shows the value
+        QtWidgets.QApplication.setOverrideCursor(QtGui.QCursor(QtCore.Qt.BlankCursor))
+        self.state ={"cursor": pos, "pointer": QtCore.QPoint(pos), "pixels": 0, "row": LADDER_START, "base": 0.0,
                       "delta": 0.0, "steps": LADDER_STEPS}
         self.ladder.set(LADDER_START, self.fields.drag_text(self.axes, 0.0), LADDER_STEPS)
         return True
@@ -282,6 +284,7 @@ class LadderDrag:
         if self.state is None:
             return
         delta, self.state = self.state["delta"], None
+        QtWidgets.QApplication.restoreOverrideCursor()
         self.ladder.hide()
         self.fields.drag_end(self.axes, delta)
 
@@ -438,7 +441,11 @@ def pressed_shortcut():
 
 
 # the caddies that give way to each other (section: macro name). Opening one accepts the one that is open first, its typed change kept
-SWITCH_MACROS = {"Grab": "Grab", "Rotate": "Rotate", "Scale": "Scale", "Transform Popup": "TransformPopup", "Create Popup": "CreatePopup"}
+SWITCH_MACROS = {"Move": "Grab", "Rotate": "Rotate", "Scale": "Scale", "Transform Popup": "TransformPopup", "Material Create": "CreatePopup"}
+# the create macros (section or macro name: macro name), the tools and their one-type shortcuts: on a create caddy, one of its own
+# tool closes it, another one starts that tool instead (lib/shapes.ms, AlecTools_createRun)
+CREATE_MACROS = {"CreateRectangle": "CreateRectangle", "CreateBox": "CreateBox", "CreateCylinder": "CreateCylinder",
+                 "CreateSphere": "CreateSphere"}
 # section: (keys, modifiers) of the shortcut its macro was last run with, learned by note_shortcut
 SHORTCUTS = {}
 # the action table of the macroScripts in Max's hotkey file: an action's Id there is "647394-<macro>`<category>"
@@ -491,16 +498,17 @@ def hotkey_file():
     return path if name and os.path.isfile(path) else None
 
 
-# section: the shortcuts of the macros of SWITCH_MACROS in Max's active hotkey file
+# section: the shortcuts of the macros of SWITCH_MACROS and CREATE_MACROS in Max's active hotkey file
 def file_shortcuts():
     path = hotkey_file()
     return {} if path is None else shortcuts_in(path)
 
 
-# section: the shortcuts of the macros of SWITCH_MACROS in a hotkey file. The file lists changes to Max's defaults in order: an
-# Assign_Hotkey gives a Shortcut to an action Id, an Unassign_Hotkey takes it away again
+# section: the shortcuts of the macros of SWITCH_MACROS and CREATE_MACROS in a hotkey file. The file lists changes to Max's defaults
+# in order: an Assign_Hotkey gives a Shortcut to an action Id, an Unassign_Hotkey takes it away again
 def shortcuts_in(path):
-    ids = {"{}-{}`alec tools".format(MACRO_TABLE, macro.lower()): section for section, macro in SWITCH_MACROS.items()}
+    macros = {**SWITCH_MACROS, **CREATE_MACROS}
+    ids = {"{}-{}`alec tools".format(MACRO_TABLE, macro.lower()): section for section, macro in macros.items()}
     try:
         items = list(ElementTree.parse(path).getroot())
     except ElementTree.ParseError as error:
@@ -542,8 +550,9 @@ def accept_group():
 
 # Max turns its shortcuts off while a text box has the focus, so the macro cannot close a caddy that is being typed in. The keys down when
 # the caddy opens are the macro's shortcut: the same keys pressed again on the caddy cancel it. Opened by a button, there are none.
-# A caddy of SWITCH_MACROS also knows its own and the others' shortcuts from the hotkey file (known_shortcuts): its own cancels it,
-# another one accepts this caddy and runs that macro. Any other key, and a plain key of the caddy's OWN_KEYS, is typed as usual
+# A caddy of SWITCH_MACROS or CREATE_MACROS also knows its own and its group's shortcuts from the hotkey file (known_shortcuts): its own
+# turns it off (toggled_off), another one of the group runs that macro (a caddy of SWITCH_MACROS is accepted first). Any other key,
+# and a plain key of the caddy's OWN_KEYS, is typed as usual
 class ToggleKey(QtCore.QObject):
     def __init__(self, caddy):
         super().__init__(caddy)
@@ -551,17 +560,18 @@ class ToggleKey(QtCore.QObject):
         self.own = [pressed_shortcut()]
         # macro: its shortcuts
         self.others = {}
-        if caddy.section in SWITCH_MACROS:
+        group = next((g for g in (SWITCH_MACROS, CREATE_MACROS) if caddy.section in g), {})
+        if group:
             for section, shortcuts in known_shortcuts().items():
                 if section == caddy.section:
                     self.own += shortcuts
-                else:
-                    self.others[SWITCH_MACROS[section]] = shortcuts
+                elif section in group:
+                    self.others[group[section]] = shortcuts
 
     def pressed(self, event, shortcuts):
         return any(event.nativeVirtualKey() in keys and event.modifiers() & SHORTCUT_MODIFIERS == modifiers for keys, modifiers in shortcuts)
 
-    # a key without modifiers the caddy uses itself (Grab's X, Y, Z) is never a shortcut there
+    # a key without modifiers the caddy uses itself (Move's X, Y, Z) is never a shortcut there
     def own_key(self, event):
         text = event.text().upper()
         return bool(text) and text in self.caddy.OWN_KEYS and event.modifiers() & SHORTCUT_MODIFIERS == QtCore.Qt.NoModifier
@@ -570,7 +580,7 @@ class ToggleKey(QtCore.QObject):
         if event.type() != QtCore.QEvent.KeyPress or event.isAutoRepeat() or self.own_key(event):
             return False
         if self.pressed(event, self.own):
-            self.caddy.cancel()
+            self.caddy.toggled_off()
             return True
         macro = next((m for m, shortcuts in self.others.items() if self.pressed(event, shortcuts)), None)
         if macro is None:
@@ -594,7 +604,7 @@ def button_down(vk):
     return bool(ctypes.windll.user32.GetAsyncKeyState(vk) & 0x8000)
 
 
-# Grab, Rotate, Scale and Transform Popup (before Caddy in the bases, with CLICK_AWAY): a left click away from the caddy (a viewport)
+# Move, Rotate, Scale and Transform Popup (before Caddy in the bases, with CLICK_AWAY): a left click away from the caddy (a viewport)
 # accepts, ok(); a right click away cancels, cancel(); a right click on the caddy runs right_on_caddy() (cancel unless a subclass
 # uses it). The click is seen when the caddy loses the focus (clicked_away) or by a timer that reads the buttons from Windows.
 # Once the buttons are up the timer posts CLICK_EVENT, and its handler runs the accept or the cancel. An accepting click is no selection: the selection is put back as it was when the caddy opened,
@@ -712,7 +722,7 @@ class Caddy(QtWidgets.QFrame):
     was_active = False
     # True in a subclass with text boxes: its macro's shortcut pressed again cancels it (see ToggleKey)
     KEY_TOGGLES = False
-    # the letters a subclass takes itself when typed without a modifier (Grab's X, Y, Z): never a shortcut of another caddy there
+    # the letters a subclass takes itself when typed without a modifier (Move's X, Y, Z): never a shortcut of another caddy there
     OWN_KEYS = ""
     # True in a subclass whose tool keeps the keyboard in a viewport (a pick, a mouse tool): Enter pressed there runs ok() too
     ENTER_WATCH = False
@@ -724,7 +734,7 @@ class Caddy(QtWidgets.QFrame):
 
     # section: the caddy's name in AlecTools.ini (where it was left) and in AlecTools_caddyOpen.
     # OK and Cancel are buttons at the bottom (ok_text / cancel_text for other words, e.g. Start).
-    # bare: no title band and no OK / Cancel (a keyboard-only caddy such as Grab's), opened at the mouse.
+    # bare: no title band and no OK / Cancel (a keyboard-only caddy such as Move's), opened at the mouse.
     # buttons=False: the title band but no OK / Cancel (a caddy whose own buttons do the work, such as Max Settings)
     def __init__(self, section, title, ok_tip, cancel_tip, bare=False, ok_text="OK", cancel_text="Cancel", buttons=True):
         super().__init__(GetQMaxMainWindow(), QtCore.Qt.Tool | QtCore.Qt.FramelessWindowHint)
@@ -784,6 +794,10 @@ class Caddy(QtWidgets.QFrame):
 
     def cancel(self):
         self.close()
+
+    # its macro's shortcut pressed on it (ToggleKey)
+    def toggled_off(self):
+        self.cancel()
 
     def clicked_away(self):
         self.cancel()
@@ -1047,9 +1061,16 @@ def over_caddy():
 
 
 # called from MAXScript: a mouse tool running in a viewport holds the mouse, so a click on a caddy reaches the tool, not the caddy;
-# the tool hands it on here and the button under the mouse is clicked. True when there was one
+# the tool hands it on here and the button under the mouse is clicked (a label on a button counts as the button); a text box goes to
+# its caddy's field_clicked when it has one. True when there was one
 def click_caddy():
     widget = QtWidgets.QApplication.widgetAt(QtGui.QCursor.pos())
+    while isinstance(widget, QtWidgets.QLabel) and isinstance(widget.parentWidget(), QtWidgets.QAbstractButton):
+        widget = widget.parentWidget()
+    clicked_field = getattr(widget.window(), "field_clicked", None) if isinstance(widget, QtWidgets.QLineEdit) else None
+    if clicked_field is not None:
+        clicked_field(widget)
+        return True
     if not isinstance(widget, QtWidgets.QAbstractButton) or not widget.isEnabled():
         return False
     widget.click()
@@ -1074,6 +1095,17 @@ def show_result(text):
         result = caddy.findChild(QtWidgets.QLabel, "result")
         if result is not None:
             result.setText(text)
+
+
+# called from MAXScript (a tool's own mouse handling): runs the method of that name on the open caddy that has one, with args;
+# gives what it returned (None when no caddy has it)
+def tell_open(method, *args):
+    result = None
+    for caddy in open_caddies():
+        fn = getattr(caddy, method, None)
+        if fn is not None:
+            result = fn(*args)
+    return result
 
 
 # beside the mouse, kept on its screen

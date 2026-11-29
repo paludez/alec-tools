@@ -59,34 +59,10 @@ fn AlecMidBetween_moveObjects delta =
 
 -- sub-objects
 
--- the vertices of the current sub-object selection, undefined for an unsupported object
+-- the vertices of the current sub-object selection, undefined for an object Mid Between cannot move
 fn AlecMidBetween_selectedVerts cur node =
 (
-	local level = subObjectLevel
-	if classOf cur == Editable_Poly then
-	(
-		if level == 1 then polyop.getVertSelection node
-		else if level <= 3 then polyop.getVertsUsingEdge node (polyop.getEdgeSelection node)
-		else polyop.getVertsUsingFace node (polyop.getFaceSelection node)
-	)
-	else if classOf cur == Edit_Poly then
-	(
-		-- read through the edges and faces, not ConvertSelection, which would leave the user's vertex selection changed
-		if level == 1 then cur.GetSelection #Vertex
-		else if level <= 3 then
-		(
-			local verts = #{}
-			for e in cur.GetSelection #Edge do (verts[cur.GetEdgeVertex e 1 node:node] = true; verts[cur.GetEdgeVertex e 2 node:node] = true)
-			verts
-		)
-		else
-		(
-			local verts = #{}
-			for f in cur.GetSelection #Face do for i = 1 to cur.GetFaceDegree f node:node do verts[cur.GetFaceVertex f i node:node] = true
-			verts
-		)
-	)
-	else undefined
+	if classOf cur == Editable_Poly or classOf cur == Edit_Poly then AlecTools_selectedVerts cur node subObjectLevel
 )
 
 -- the Edit Poly modifier reads (GetVertex) and moves (MoveSelection) along Max's reference coordinate system, even with node:, so it

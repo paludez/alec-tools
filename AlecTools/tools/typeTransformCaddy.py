@@ -1,9 +1,9 @@
-"""Grab / Rotate / Scale caddy, opened by AlecGrab_run (tools/grab.ms) at the mouse for the selection it took. Keyboard only: one text box
+"""Move / Rotate / Scale caddy, opened by AlecTypeTransform_run (tools/typeTransform.ms) at the mouse for the selection it took. Keyboard only: one text box
 per axis, styled like every text box of the tools (Max turns its shortcuts off for a text box), taking digits and + - * / ( ) . , and all applied together.
 Tab and Shift+Tab go through the boxes, X, Y, Z jump to one (in Scale the same key again goes to XYZ). Scale opens on an XYZ box: it
 holds for every axis left empty, so X, Y, Z show its value until they are typed in. Every change transforms the selection as a preview
-(AlecGrab_preview). Enter or a left click away (in a viewport) accepts (AlecGrab_accept; the click selects nothing), a right click (in a
-viewport or on the caddy), Esc or the macro's shortcut again puts it back (AlecGrab_end); see AlecTools_caddy.ViewportClicks. The shortcut of
+(AlecTypeTransform_preview). Enter or a left click away (in a viewport) accepts (AlecTypeTransform_accept; the click selects nothing), a right click (in a
+viewport or on the caddy), Esc or the macro's shortcut again puts it back (AlecTypeTransform_end); see AlecTools_caddy.ViewportClicks. The shortcut of
 another caddy of the group accepts and opens that one (AlecTools_caddy.ToggleKey). The help is the
 info icon at the end of the row.
 """
@@ -38,19 +38,19 @@ def help_text(mode):
         "Left click in a viewport: accept (the click selects nothing)",
         "Right click (in a viewport or on the caddy): cancel",
         "Esc, or this tool's shortcut again: cancel",
-        "Shortcut of Grab, Rotate, Scale, Transform Popup or Create Popup: accept and open that one",
+        "Shortcut of Move, Rotate, Scale, Transform Popup or Material Create: accept and open that one",
         "Axes: Max's reference coordinate system" + ("; center: Max's Use Center" if mode != "move" else ""),
     ])
 
 
-class GrabCaddy(AlecTools_caddy.ViewportClicks, AlecTools_caddy.Caddy):
+class TypeTransformCaddy(AlecTools_caddy.ViewportClicks, AlecTools_caddy.Caddy):
     CLICK_AWAY = True
     KEY_TOGGLES = True
     OWN_KEYS = "XYZ"
 
     def __init__(self):
         # lower: MAXScript names are case-insensitive and keep the spelling they were first seen with (the macro is called Rotate)
-        self.mode = str(rt.AlecGrab_mode).lower()
+        self.mode = str(rt.AlecTypeTransform_mode).lower()
         # the fields, in Tab order: axis 1-3 and, in Scale, 0 (XYZ) first; the panel always opens on the first one
         self.axes = [0, 1, 2, 3] if self.mode == "scale" else [1, 2, 3]
         self.axis = self.axes[0]
@@ -58,7 +58,7 @@ class GrabCaddy(AlecTools_caddy.ViewportClicks, AlecTools_caddy.Caddy):
         # what each field holds, None while it is empty
         self.typed = dict.fromkeys(self.axes)
         self.suffix = {"rotate": "°", "scale": "%"}.get(self.mode, AlecTools_caddy.unit_suffix())
-        name = str(rt.AlecGrab_name())
+        name = str(rt.AlecTypeTransform_name())
         super().__init__(name, name, "", "", bare=True)
 
     # a value is typed in a text box: Max turns its shortcuts off while a text box has the focus, so Tab, X, Y, Z
@@ -129,7 +129,7 @@ class GrabCaddy(AlecTools_caddy.ViewportClicks, AlecTools_caddy.Caddy):
             self.typed[axis] = AlecTools_caddy.evaluate(text) if text.strip() else None
         except (SyntaxError, ValueError, ZeroDivisionError):
             error = True
-        rt.AlecGrab_preview(self.values())
+        rt.AlecTypeTransform_preview(self.values())
         self.show_state(error)
 
     def go_to(self, axis):
@@ -168,11 +168,11 @@ class GrabCaddy(AlecTools_caddy.ViewportClicks, AlecTools_caddy.Caddy):
         self.lines[self.axis].setFocus()
 
     def ok(self):
-        rt.AlecGrab_accept(self.values())
+        rt.AlecTypeTransform_accept(self.values())
         self.close()
 
     def closed(self):
-        rt.AlecGrab_end()
+        rt.AlecTypeTransform_end()
 
 
-AlecTools_caddy.show(GrabCaddy())
+AlecTools_caddy.show(TypeTransformCaddy())

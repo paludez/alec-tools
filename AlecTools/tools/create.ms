@@ -1,4 +1,4 @@
--- Create: the logic behind the Create Popup (tools/createPopup.py). In the Slate Material Editor the node is made at the mouse: the
+-- Create: the logic behind the Material Create (tools/createPopup.py). In the Slate Material Editor the node is made at the mouse: the
 -- editor's own context menu makes a placeholder there (tools/smeCursor.py) and the node is made at its position; when that is not
 -- possible it is put next to the selected nodes. A new node takes what is selected when it fits and goes next to it instead (see
 -- AlecCreate_composeTip): selected maps become the inputs of an OSL Mix, CompTex, NormalMap or Triplanar, and fill a map Multi/Sub; selected
@@ -156,21 +156,7 @@ fn AlecCreate_swapInputs =
 	displayTempPrompt "Create: inputs swapped" 3000
 )
 
--- what goes into a slot to connect this map: a map with several outputs (Uber Bitmap has 7) through a node for its first output, the way
--- Max connects it itself. Set directly it works in the slot but the Slate view shows no link to it
-fn AlecCreate_output item =
-(
-	if isProperty item #numIMultipleOutputChannels and item.numIMultipleOutputChannels > 1 then
-	(
-		local channel = MultiOutputChannelTexmapToTexmap()
-		channel.sourceMap = item
-		channel.outputChannelIndex = 1
-		channel
-	)
-	else item
-)
-
--- the map that a slot's content comes from, see AlecCreate_output
+-- the map that a slot's content comes from, see AlecTools_mapOutput
 fn AlecCreate_source held =
 	if classOf held == MultiOutputChannelTexmapToTexmap then held.sourceMap else held
 
@@ -201,7 +187,7 @@ fn AlecCreate_inputNodes view className =
 fn AlecCreate_wire item className nodes =
 (
 	local slots = AlecCreate_inputs className nodes.count
-	for i = 1 to nodes.count do setProperty item slots[i] (AlecCreate_output nodes[i].reference)
+	for i = 1 to nodes.count do setProperty item slots[i] (AlecTools_mapOutput nodes[i].reference)
 )
 
 -- the slot of a material that a new map of this class goes into, undefined when there is none
@@ -233,7 +219,7 @@ fn AlecCreate_link target item className =
 	if target != undefined do
 	(
 		local slot = AlecCreate_materialSlot target className
-		setProperty target slot (AlecCreate_output item)
+		setProperty target slot (AlecTools_mapOutput item)
 		if slot == #texmap_bump do target.texmap_bump_multiplier = 100
 	)
 )
@@ -260,7 +246,7 @@ fn AlecCreate_fillMultiTex multi maps =
 			multi.texmap_num = slot
 		)
 		held[slot] = m
-		multi.texmap[slot] = AlecCreate_output m
+		multi.texmap[slot] = AlecTools_mapOutput m
 	)
 )
 
@@ -489,7 +475,7 @@ fn AlecCreate_textureMap className file role =
 -- VRayMtl with black reflection shows no roughness or metalness; a color already there is kept). Gives the map or normal node that went in
 fn AlecCreate_wireTexture item className role slot map =
 (
-	local input = AlecCreate_output map
+	local input = AlecTools_mapOutput map
 	if role == "normal" do
 	(
 		local normalNode = AlecCreate_make "map" (if className == "VRayMtl" then "VRayNormalMap" else "Normal_Bump")

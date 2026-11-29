@@ -5,11 +5,12 @@
 - Every macro is one call into `lib/common.ms`, and the tool's entry is `Alec<Tool>_run`, the prefix spelled like the tool's name:
   - `AlecTools_runTool file call`: a tool without a caddy.
   - `AlecTools_toggleTool section file call`: a tool that opens its caddy at once; pressed again, the caddy closes (as Cancel).
-  - `AlecTools_runCaddyTool section file fnName`: a click applies at once with the last settings, Shift+Click or a right click on its toolbar button opens the caddy (Universal Converter, Light Converter).
-  - `AlecTools_switchTool section file call`: Grab, Rotate, Scale, Transform Popup and Create Popup, which give way to each other: the open one is accepted, then the new one opens. Their caddies know each other's shortcuts from Max's hotkey file (`ToggleKey` in `lib/AlecTools_caddy.py`).
+  - `AlecTools_runCaddyTool section file fnName`: a click applies at once with the last settings, Shift+Click or a right click on its toolbar button opens the caddy (Universal Converter, Map Converter, Light Converter).
+  - `AlecTools_switchTool section file call`: Move, Rotate, Scale, Transform Popup and Material Create, which give way to each other: the open one is accepted, then the new one opens. Their caddies know each other's shortcuts from Max's hotkey file (`ToggleKey` in `lib/AlecTools_caddy.py`).
   - `AlecTools_runPython file`: a tool that is only a `.py`; a caddy made this way toggles itself (see the end of `tools/maxSettings.py`).
 - Reload Alec Tools is the one exception: it must work when lib is broken.
-- A macro gets an `iconName:` when the user wants one (find it with the Icon Browser macro); shortcut-only macros can go without.
+- **One name per action, the same everywhere.** `toolTip` and `buttonText` are the same text, `Group - Name` (`Pivot - Center`, `Transform - Move`, `Measure - Angle`; groups so far: Pivot, Transform, Measure, Create, Material, Convert, Visibility, Layer, Setup), short, with no description in it. That is the name in the Hotkey Editor, on the toolbar and in the Edit Toolbar list. A new macro joins an existing group when one fits, and is named like its siblings. Inside a tool (caddy section and title, prompt line, undo entry, help texts) the same name is used without the group (`Move`, `Measure Angle`), or with it and no dash when the name alone says too little (`Material Create`). A macro's `macroScript` name is the one thing that may differ (`Grab` for Move): shortcuts are saved by it, so it is never renamed. How a tool is used goes in its caddy's `HELP`.
+- Every macro has an `iconName:`: the icon the user named, or else a real Max icon that fits, checked to exist (the Icon Browser macro lists them) and not used by another macro. A tool the user starts by hand also goes into `DEFAULTS["buttons"]` in `tools/AlecToolbar.py`.
 
 ## Caddy tools
 
@@ -21,10 +22,12 @@
   - Reset, OK and Cancel buttons and the help icon.
   - Enter = OK (`ENTER_WATCH = True` when the tool keeps the keyboard in a viewport), right click or Esc = Cancel.
   - BBox and Distribute also take a left click in a viewport as OK and a right click or Esc as Cancel, with no quad menu: after the caddy is shown their `_run` calls `AlecTools_clickLoop()` (`lib/viewportClicks.ms`, a mouse tool). The caddy's `closed()` calls `AlecTools_clickEnd()`, and a pick of its own is wrapped in `AlecTools_clickPause()`.
-- The popups at the mouse (Grab, Rotate, Scale, Transform Popup, Create Popup) take Enter or a left click in a viewport as accept and a right click as cancel through the `ViewportClicks` class in `lib/AlecTools_caddy.py`.
+- The popups at the mouse (Move, Rotate, Scale, Transform Popup, Material Create) take Enter or a left click in a viewport as accept and a right click as cancel through the `ViewportClicks` class in `lib/AlecTools_caddy.py`.
 - Esc on any caddy is Cancel; a subclass adds nothing for it (see "Esc on a caddy" below).
 - A caddy with value boxes sets `KEY_TOGGLES = True`, so the tool's shortcut closes it while typing.
 - A mouse tool of your own that runs beside a caddy skips its events while `AlecTools_overCaddy()`.
+- The create tools (Box with Box / Plane / Rectangle, Cylinder with Cylinder / Sphere / Circle) share their tool and caddy (`lib/shapes.ms`, `lib/AlecTools_createCaddy.py`, bases in `lib/shapesBases.ms`); a tool gives one shape struct and one caddy subclass per type, and changing the type opens the other caddy in its place (`let_go`). A defined object stays editable: right click or Enter makes it, N makes it and starts the next one, a left click does nothing; Esc cancels, also in a pick; Ctrl+Z / Ctrl+Y are handed to Max. A macro for one type (Create - Rectangle, Create - Sphere) toggles the tool on that type and is not on the toolbar. Started while another create tool runs (its button, or its shortcut through `CREATE_MACROS` in `lib/AlecTools_caddy.py`), that one is cancelled and the new one starts after it.
+- A caddy that takes keys while its mouse tool runs (the create tools: sizes and command letters) keeps the focus in one of its text boxes, and the tool hands it back after each viewport click with `tell_open "take_keys"`; the tool feeds it live values the same way (`AlecTools_caddy.tell_open method args...` runs that method on the open caddy that has it). A click of the tool on the caddy goes through `AlecTools_caddyClick()` (`lib/overlayTool.ms`).
 
 ## Esc on a caddy
 
@@ -39,11 +42,13 @@ How Esc gets there (three ways, all needed; facts in the "Esc and timers" sectio
 When writing or changing a caddy:
 
 - Do not add Esc code to a subclass, and do not reimplement `keyPressEvent` or `event` without calling the base class for the keys and events it does not take (`ViewportClicks.event` is the example).
+- One exception: Max gives a running `tool` the same abort for Esc and for a right click, and in the create tools a right click makes the object, so `AlecTools_createRightClick` first asks whether Esc is down (`key_down`) and cancels then.
+- The create tools run their picks (F, D, M, I, Q, V, Align, Alt+axis) inside their own `tool`, with no tag: a right click ends the pick, Esc cancels the whole tool.
 - A pick started from a caddy button (`add_pick`) goes through `AlecTools_withPickTag`: the tag is what tells `check_keys` to leave Esc to the pick, so the pick ends and the caddy stays. A pick loop that *is* the tool (Mid Between) shows no tag, and Esc there cancels the whole tool.
 - A caddy with a click tool (`AlecTools_clickLoop`) calls `AlecTools_clickPause()` before a pick of its own. `max select` in the pause does not end the click tool at once when it is called from a caddy's handler: its `on stop` comes only after the handler has returned (seen in the Listener, 2026-11-12). So the pause leaves the tool quiet (clicks ignored, its stop closes nothing) until `AlecTools_clickLoop` starts it again, which it does once both mouse buttons are up.
 - A dialog, menu or Qt popup of a tool is a plain Qt class and closes on Esc by itself. While a dialog of the caddy is open the caddy is not the active window, so `check_keys` leaves it alone.
 - No guard around Esc: no "is Esc down" test, no waiting for the key to come up, no `escapeEnable` switching. Callbacks call MAXScript directly. `escapeEnable = false` in `AlecTools_load` is what makes that safe.
-- Say it in the texts: the caddy's `HELP` and the macro's tooltip list Esc next to Cancel.
+- Say it in the texts: the caddy's `HELP` lists Esc next to Cancel.
 
 Checking it:
 

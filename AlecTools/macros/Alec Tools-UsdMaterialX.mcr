@@ -1,7 +1,7 @@
 macroScript UsdMaterialX
 category:"Alec Tools"
-toolTip:"USD MaterialX - OpenPBR materials from the MaterialX networks of a Blender USD (import the USD first, then pick the same file)"
-buttonText:"USD MaterialX"
+toolTip:"Convert - USD MaterialX"
+buttonText:"Convert - USD MaterialX"
 (
 	on execute do AlecTools_runPython "usdMaterialX.py"
 )

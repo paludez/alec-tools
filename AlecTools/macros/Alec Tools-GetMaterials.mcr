@@ -1,7 +1,7 @@
 macroScript SME_GetFromSelection
 category:"Alec Tools"
-toolTip:"Get Materials"
-buttonText:"Get Materials"
+toolTip:"Material - Get to SME"
+buttonText:"Material - Get to SME"
 iconName:":/Icons/MaterialEditor/GetMaterial_24.png"
 (
 	on execute do

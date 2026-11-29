@@ -1,7 +1,7 @@
 -- Shared helpers for Alec Tools. Every lib/*.ms is loaded by AlecTools_load before the macros.
 
 -- the Python side: lib/ and tools/ go on sys.path once here, so a tool's .py only imports AlecTools_caddy (or a tools/ module);
--- AlecTools_caddy is reloaded at every load, so a Reload picks up its changes
+-- the lib modules are reloaded at every load (AlecTools_caddy first, the others build on it), so a Reload picks up their changes
 python.Execute "
 import sys, importlib
 from pymxs import runtime as rt
@@ -9,8 +9,9 @@ for _d in ('lib', 'tools'):
     _p = rt.AlecTools_path(_d)
     if _p not in sys.path:
         sys.path.append(_p)
-if 'AlecTools_caddy' in sys.modules:
-    importlib.reload(sys.modules['AlecTools_caddy'])
+for _m in ('AlecTools_caddy', 'AlecTools_createCaddy'):
+    if _m in sys.modules:
+        importlib.reload(sys.modules[_m])
 "
 
 -- the ini of Alec Tools: where the toolbar is docked and where each caddy was left, one section per tool
@@ -122,7 +123,7 @@ fn AlecTools_runCaddyTool section file fnName =
 -- a tool that is its own caddy (no options): pressed again, it closes
 fn AlecTools_toggleTool section file call = if not (AlecTools_closeIfOpen section) do AlecTools_runTool file call
 
--- Grab, Rotate, Scale, Transform Popup and Create Popup give way to each other (SWITCH_MACROS in lib/AlecTools_caddy.py): pressed again,
+-- Move, Rotate, Scale, Transform Popup and Material Create give way to each other (SWITCH_MACROS in lib/AlecTools_caddy.py): pressed again,
 -- the tool's own caddy closes (cancelled); otherwise the one of the group that is open is accepted first, its change kept, and the tool
 -- starts. file is a .py (the tool is its own caddy) or a .ms that call runs. Its shortcut is learned for the open caddy to recognise
 fn AlecTools_switchTool section file call =
@@ -153,6 +154,20 @@ fn AlecTools_withSnaps f on:true =
 -- the renderers installed on this machine (the work laptop may lack one)
 fn AlecTools_hasVRay = VRayMtl != undefined
 fn AlecTools_hasArnold = Arnold_Light != undefined
+
+-- what goes into a slot to connect this map: a map with several outputs (Uber Bitmap has 7) through a node for its first output, the way
+-- Max connects it itself. Set directly it works in the slot but the Slate view shows no link to it
+fn AlecTools_mapOutput item =
+(
+	if isProperty item #numIMultipleOutputChannels and item.numIMultipleOutputChannels > 1 then
+	(
+		local channel = MultiOutputChannelTexmapToTexmap()
+		channel.sourceMap = item
+		channel.outputChannelIndex = 1
+		channel
+	)
+	else item
+)
 
 -- the end of a batch tool (the converters): the summary in the Listener with one indented line per detail, and in the prompt
 fn AlecTools_report summary details =

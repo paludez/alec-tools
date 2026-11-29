@@ -231,7 +231,7 @@ tool AlecMeasureAngle_pickTool
 	-- the first click comes twice, on press (1) and on release (2): the release is skipped
 	on mousePoint clickno do if clickno != 2 do
 	(
-		local c = AlecMeasureAngle_caddyClick()
+		local c = AlecTools_caddyClick()
 		if c != undefined then c
 		else
 		(
@@ -290,7 +290,7 @@ tool AlecMeasureAngle_planeTool
 	on mouseMove clickno do track()
 	on mousePoint clickno do if clickno != 2 do
 	(
-		local c = AlecMeasureAngle_caddyClick()
+		local c = AlecTools_caddyClick()
 		if c != undefined then c
 		else if AlecMeasureAngle_planeBy == #face then
 		(
@@ -318,7 +318,7 @@ tool AlecMeasureAngle_planeTool
 		AlecMeasureAngle_overlay = undefined
 		AlecMeasureAngle_freePick()
 		AlecTools_endOverlayTool()
-		AlecMeasureAngle_stopAsked = false
+		AlecTools_caddyStopAsked = false
 	)
 )
 
@@ -347,10 +347,10 @@ fn AlecMeasureAngle_runPick mode normal label flat =
 )
 
 -- stops whatever measurement is running (the caddy's options changed, or it closes) by switching to the Select command, which ends a
--- running tool from outside (stopTool did not end it); inside a tool's own click (AlecMeasureAngle_caddyClick) the tool returns #stop instead
+-- running tool from outside (stopTool did not end it); inside a tool's own click (AlecTools_caddyClick) the tool returns #stop instead
 fn AlecMeasureAngle_stop =
 (
-	if AlecMeasureAngle_inClick then AlecMeasureAngle_stopAsked = true
+	if AlecTools_inCaddyClick then AlecTools_caddyStopAsked = true
 	else
 	(
 		AlecMeasureAngle_stopping = true

@@ -1,8 +1,8 @@
 macroScript MeasureClearance
 category:"Alec Tools"
-toolTip:"Measure Clearance - move over a surface to see the distance to the next one along its normal; right click ends and clears"
-buttonText:"Measure Clearance"
-iconName:":/Icons/MainUI/NormalAlign_24.png"
+toolTip:"Measure - Clearance"
+buttonText:"Measure - Clearance"
+iconName:":/Icons/MainUI/TapeMeasure_24.png"
 (
 	on execute do AlecTools_runTool "measureClearance.ms" "AlecMeasureClearance_run()"
 )
