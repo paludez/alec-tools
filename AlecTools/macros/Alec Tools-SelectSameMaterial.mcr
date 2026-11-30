@@ -6,6 +6,6 @@ iconName:":/Icons/MaterialEditor/SelectByMaterial_24.png"
 (
 	on execute do
 	(
-		AlecTools_runTool "selectSameMaterial.ms" "AlecSelectSameMaterial_run()"
+		AlecTools_runTool "material/selectSameMaterial.ms" "AlecSelectSameMaterial_run()"
 	)
 )

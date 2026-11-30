@@ -4,5 +4,5 @@ toolTip:"Measure - Distance"
 buttonText:"Measure - Distance"
 iconName:":/Icons/Extras/MeasureDistance_24.png"
 (
-	on execute do AlecTools_runTool "measure.ms" "AlecMeasure_run()"
+	on execute do AlecTools_runTool "measure/measure.ms" "AlecMeasure_run()"
 )

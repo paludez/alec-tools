@@ -4,5 +4,5 @@ toolTip:"Transform - Scale Ref"
 buttonText:"Transform - Scale Ref"
 iconName:":/Icons/PolyTools/ViewportCanvas/ScaleLayer_48.png"
 (
-	on execute do AlecTools_runTool "refTransform.ms" "AlecRefTransform_run #scale"
+	on execute do AlecTools_runTool "transform/refTransform.ms" "AlecRefTransform_run #scale"
 )

@@ -1,6 +1,6 @@
 -- Align Faces: the math, and the preview / commit / restore, the Ctrl switch, the clicks and the overlay on boxes (no mouse).
 
-fileIn (AlecTools_path "tools/alignFaces.ms")
+fileIn (AlecTools_path "tools/transform/alignFaces.ms")
 
 global AF_failed = #()
 
@@ -37,7 +37,7 @@ fn AF_checkSet label mov tgt =
 	local nb = mov[1] * m
 	local na = mov[2] * m
 	local np = mov[3] * m
-	local ft = AlecAlignFaces_frame tgt[1] tgt[2] tgt[3]
+	local ft = AlecTools_threePointFrame tgt[1] tgt[2] tgt[3]
 	AF_check (label + ": base on base") (AF_near nb tgt[1])
 	AF_check (label + ": axis on the target axis") (AF_near na (tgt[1] + (normalize (tgt[2] - tgt[1])) * (distance mov[1] mov[2])))
 	AF_check (label + ": plane point in the plane") ((abs (dot (np - tgt[1]) ft.row3)) < 0.001)
@@ -51,7 +51,7 @@ fn AF_run =
 	local p1 = [10, 20, 5]
 	local p2 = [40, 10, 30]
 	local p3 = [25, 50, -10]
-	local f = AlecAlignFaces_frame p1 p2 p3
+	local f = AlecTools_threePointFrame p1 p2 p3
 	AF_check "frame: x along the axis" (AF_near f.row1 (normalize (p2 - p1)))
 	AF_check "frame: unit axes" (abs ((length f.row1) - 1) < 0.0001 and abs ((length f.row2) - 1) < 0.0001 and abs ((length f.row3) - 1) < 0.0001)
 	AF_check "frame: orthogonal axes" ((abs (dot f.row1 f.row2)) < 0.0001 and (abs (dot f.row1 f.row3)) < 0.0001 and (abs (dot f.row2 f.row3)) < 0.0001)
@@ -60,8 +60,8 @@ fn AF_run =
 	AF_check "frame: p3 in the plane, y > 0 (not at 90 degrees)" ((abs q.z) < 0.001 and q.y > 0)
 	local axisLength = length (p2 - p1)
 	AF_check "frame: p2 on x" (AF_near (p2 * (inverse f)) [axisLength, 0, 0])
-	AF_check "frame: p2 on p1 is undefined" (classOf (AlecAlignFaces_frame p1 p1 p3) == UndefinedClass)
-	AF_check "frame: collinear is undefined" (classOf (AlecAlignFaces_frame p1 p2 (p1 + (p2 - p1) * 3)) == UndefinedClass)
+	AF_check "frame: p2 on p1 is undefined" (classOf (AlecTools_threePointFrame p1 p1 p3) == UndefinedClass)
+	AF_check "frame: collinear is undefined" (classOf (AlecTools_threePointFrame p1 p2 (p1 + (p2 - p1) * 3)) == UndefinedClass)
 
 	-- matrix, 3 target points
 	AF_checkSet "axis aligned" #([0, 0, 0], [10, 0, 0], [0, 5, 0]) #([0, 0, 0], [0, 10, 0], [-5, 0, 0])

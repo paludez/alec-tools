@@ -1,6 +1,6 @@
 -- Select Same Material: the material of the first selected object and all its sub-materials (Multi/Sub-Object, nested, VRayBlendMtl when installed).
 
-fileIn (AlecTools_path "tools/selectSameMaterial.ms")
+fileIn (AlecTools_path "tools/material/selectSameMaterial.ms")
 
 global SSM_failed = #()
 

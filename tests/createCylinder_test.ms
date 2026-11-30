@@ -10,7 +10,7 @@ global CC_py = fn py code = (CC_value = undefined; python.Execute code; CC_value
 global CC_bounds = fn bounds n = nodeGetBoundingBox n (matrix3 1)
 global CC_screen = fn screen p = (gw.setTransform (matrix3 1); local s = gw.wTransPoint p; [s.x, s.y])
 
-fileIn (AlecTools_path "tools/createCylinder.ms")
+fileIn (AlecTools_path "tools/create/createCylinder.ms")
 global CC_saved = #(AlecTools_createUcs, AlecTools_recallSettings "Create" (AlecTools_CreateSettings()), deepCopy AlecCreateCylinder_segs)
 
 python.Execute @"
@@ -127,10 +127,10 @@ CC_check "Alt+Z: the height" (AlecTools_createTyped[2] == 7)
 AlecTools_createMeasure 1
 AlecTools_createClick [0, 0] [0, 0, 0] true
 AlecTools_createClick [0, 0] [8, 0, 0] true
-CC_check "Alt+X: the diameter, half is the radius" (AlecTools_createTyped[1] == 4)
+CC_check "Alt+X: the distance is the radius" (AlecTools_createTyped[1] == 8)
 AlecTools_createClick [0, 0] [0, 0, 0] true
 AlecTools_createClick [0, 0] [1, 0, 0] true
-CC_check "typed height: radius goes straight to defined" (AlecTools_createStep == #defined and CC_near (AlecTools_createSizeNow()) [4, 7, 0])
+CC_check "typed height: radius goes straight to defined" (AlecTools_createStep == #defined and CC_near (AlecTools_createSizeNow()) [8, 7, 0])
 AlecTools_createRightClick()
 CC_made = selection[1]
 CC_check "right click on the defined cylinder: made" (not AlecTools_createRunning and objects.count == CC_count + 1 and CC_made.height == 7)
@@ -177,11 +177,17 @@ AlecTools_createOptions.diameter = false
 
 -- the caddy and its keys
 AlecTools_createReset()
-AlecTools_runPython "createCylinderCaddy.py"
+AlecTools_runPython "create/createCylinderCaddy.py"
 AlecTools_createRunning = true
 CC_check "caddy open" (AlecTools_caddyOpen == "CreateCylinder")
 CC_check "caddy: 2 size boxes, 3 segment boxes, W and no H" ((CC_py "c = cc_caddy(); rt.CC_value = len(c.lines) == 5 and 'W' in c.chips and 'H' not in c.chips and c.chips['Cylinder'].isChecked()") == true)
 CC_check "caddy: sides shown" ((CC_py "rt.CC_value = cc_caddy().lines[4].text()") == "24")
+CC_py "cc_key(QtCore.Qt.Key_D, '', QtCore.Qt.AltModifier)"
+CC_check "Alt+D: from R to H" ((CC_py "rt.CC_value = cc_caddy().current") == 1)
+CC_py "cc_key(QtCore.Qt.Key_D, '', QtCore.Qt.AltModifier)"
+CC_check "Alt+D: from H back to R, no UCS pick" ((CC_py "rt.CC_value = cc_caddy().current") == 0 and AlecTools_createSub == undefined)
+CC_py "cc_caddy().go_to(4); cc_key(QtCore.Qt.Key_D, '', QtCore.Qt.AltModifier)"
+CC_check "Alt+D: from a segments box to R" ((CC_py "rt.CC_value = cc_caddy().current") == 0)
 CC_py "cc_key(QtCore.Qt.Key_1, '1'); cc_key(QtCore.Qt.Key_2, '2')"
 CC_check "typed 12 in R" (AlecTools_createTyped[1] == 12)
 CC_py "cc_key(QtCore.Qt.Key_T, 't')"
@@ -220,7 +226,7 @@ if CC_made != undefined do delete CC_made
 
 AlecTools_createShape = AlecTools_createShapes[1]
 AlecTools_createReset()
-AlecTools_runPython "createCylinderCaddy.py"
+AlecTools_runPython "create/createCylinderCaddy.py"
 AlecTools_createRunning = true
 AlecTools_createClick [0, 0] [0, 0, 0] true
 CC_py "cc_caddy().lines[0].setText('9')"

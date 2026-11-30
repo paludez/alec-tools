@@ -1,6 +1,6 @@
--- Map Converter (tools/mapConverter.ms): Bitmap, VRayBitmap and Uber Bitmap converted into each other give the same picture
+-- Map Converter (tools/convert/mapConverter.ms): Bitmap, VRayBitmap and Uber Bitmap converted into each other give the same picture
 -- (renderMap of the source against renderMap of the result), keep the color space, and stay connected to their materials.
-fileIn (AlecTools_path "tools/mapConverter.ms")
+fileIn (AlecTools_path "tools/convert/mapConverter.ms")
 
 global MC_fails = #()
 

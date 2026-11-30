@@ -1,6 +1,6 @@
 -- Rotate Ref, Scale Ref: the math, and the preview / commit / restore on boxes (no mouse).
 
-fileIn (AlecTools_path "tools/refTransform.ms")
+fileIn (AlecTools_path "tools/transform/refTransform.ms")
 
 global RT_failed = #()
 

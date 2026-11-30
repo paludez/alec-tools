@@ -4,5 +4,5 @@ toolTip:"Create - Box"
 buttonText:"Create - Box"
 iconName:":/Icons/MainUI/Box_24.png"
 (
-	on execute do AlecTools_toggleTool "CreateBox" "createBox.ms" "AlecCreateBox_run()"
+	on execute do AlecTools_toggleTool "CreateBox" "create/createBox.ms" "AlecCreateBox_run()"
 )

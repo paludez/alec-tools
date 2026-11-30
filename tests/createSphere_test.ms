@@ -11,9 +11,9 @@ global CS_py = fn py code = (CS_value = undefined; python.Execute code; CS_value
 global CS_bounds = fn bounds n = nodeGetBoundingBox n (matrix3 1)
 global CS_screen = fn screen p = (gw.setTransform (matrix3 1); local s = gw.wTransPoint p; [s.x, s.y])
 -- the hatch lines of the overlay (the hatch color)
-global CS_hatch = fn hatch = for l in (AlecTools_createBuildOverlay()).lines where l.count > 2 and l[3] == AlecTools_createHatchColor collect l
+global CS_hatch = fn hatch = for l in (AlecTools_createBuildOverlay()).lines where l.count > 2 and l[3] == AlecTools_hatchColor collect l
 
-fileIn (AlecTools_path "tools/createCylinder.ms")
+fileIn (AlecTools_path "tools/create/createCylinder.ms")
 global CS_saved = #(AlecTools_createUcs, AlecTools_recallSettings "Create" (AlecTools_CreateSettings()), deepCopy AlecCreateSphere_segs)
 
 python.Execute @"
@@ -125,13 +125,13 @@ AlecTools_createRunning = true
 AlecTools_createMeasure 2
 AlecTools_createClick [0, 0] [0, 0, 0] true
 AlecTools_createClick [0, 0] [0, 12, 0] true
-CS_check "Alt+Y: the diameter, half is the radius" (AlecTools_createTyped[1] == 6)
+CS_check "Alt+Y: the distance is the radius" (AlecTools_createTyped[1] == 12)
 AlecTools_createClick [0, 0] [0, 0, 0] true
 AlecTools_createToggleHalf()
 AlecTools_createClick [0, 0] [1, 0, 0] true
 AlecTools_createEnter()
 CS_made = selection[1]
-CS_check "H: hemisphere of the typed radius" (CS_made != undefined and CS_made.radius == 6 and CS_made.hemisphere == 0.5)
+CS_check "H: hemisphere of the typed radius" (CS_made != undefined and CS_made.radius == 12 and CS_made.hemisphere == 0.5)
 if CS_made != undefined do delete CS_made
 
 -- diameter mode: the sphere's hatched circle spans A and the second click; bottom pivot: it stands on the circle's middle
@@ -164,7 +164,7 @@ AlecTools_createOptions.diameter = false
 
 -- the caddy and its keys
 AlecTools_createReset()
-AlecTools_runPython "createCylinderCaddy.py"
+AlecTools_runPython "create/createCylinderCaddy.py"
 AlecTools_createRunning = true
 CS_check "caddy open" (AlecTools_caddyOpen == "CreateCylinder")
 CS_check "caddy: 1 size box, 1 segment box, H and no W" ((CS_py "c = cs_caddy(); rt.CS_value = len(c.lines) == 2 and 'H' in c.chips and 'W' not in c.chips and c.lines[1].text() == '32'") == true)
@@ -180,7 +180,7 @@ CS_check "Esc closes, no sphere" (AlecTools_caddyOpen == "" and AlecTools_create
 
 -- a real run: Create Box runs, Create Sphere is started from inside it (as its macro would be), the box is cancelled and the sphere
 -- tool starts; its A and radius are clicked, Enter makes it
-fileIn (AlecTools_path "tools/createBox.ms")
+fileIn (AlecTools_path "tools/create/createBox.ms")
 global CS_driver = undefined
 global CS_step = 0
 global CS_tick = fn tick = if CS_driver != undefined do CS_driver()
@@ -189,7 +189,7 @@ global CS_drive = fn drive =
 	if AlecTools_createToolOn do
 	(
 		CS_step += 1
-		if CS_step == 1 then AlecTools_runTool "createCylinder.ms" "AlecCreateCylinder_run typeName:\"Sphere\""
+		if CS_step == 1 then AlecTools_runTool "create/createCylinder.ms" "AlecCreateCylinder_run typeName:\"Sphere\""
 		else if AlecTools_createShape.name == "Sphere" do
 		(
 			CS_driver = undefined

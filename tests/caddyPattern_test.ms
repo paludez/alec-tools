@@ -101,11 +101,11 @@ fn CP_commonTest tl section =
 	CP_check (tl + " help icon click") ((CP_py "cp_click_help()") == true)
 )
 
-fileIn (AlecTools_path "tools/bbox.ms")
-fileIn (AlecTools_path "tools/distribute.ms")
-fileIn (AlecTools_path "tools/midBetween.ms")
-fileIn (AlecTools_path "tools/measureAngle.ms")
-fileIn (AlecTools_path "tools/measureAngleDialog.ms")
+fileIn (AlecTools_path "tools/create/bbox.ms")
+fileIn (AlecTools_path "tools/transform/distribute.ms")
+fileIn (AlecTools_path "tools/transform/midBetween.ms")
+fileIn (AlecTools_path "tools/measure/measureAngle.ms")
+fileIn (AlecTools_path "tools/measure/measureAngleDialog.ms")
 
 CP_hintTest "BBox" "AlecBBox_run()"
 CP_hintTest "Distribute" "AlecDistribute_run()"
@@ -148,22 +148,22 @@ CP_check "Distribute Enter distributes" (abs (CP_boxes[2].pos.x - 120) < 0.01)
 -- Mid Between: the caddy only (the pick loop needs the mouse)
 select CP_boxes
 AlecMidBetween_active = AlecMidBetween_newSession (AlecMidBetween_Settings())
-python.ExecuteFile (AlecTools_path "tools/midBetweenCaddy.py")
+python.ExecuteFile (AlecTools_path "tools/transform/midBetweenCaddy.py")
 CP_commonTest "MidBetween" "MidBetween"
 CP_py "cp_right_click()"
 CP_check "MidBetween right click closes" (AlecTools_caddyOpen == "" and AlecMidBetween_active == undefined)
 AlecMidBetween_active = AlecMidBetween_newSession (AlecMidBetween_Settings())
-python.ExecuteFile (AlecTools_path "tools/midBetweenCaddy.py")
+python.ExecuteFile (AlecTools_path "tools/transform/midBetweenCaddy.py")
 CP_py "cp_enter()"
 CP_check "MidBetween Enter closes" (AlecTools_caddyOpen == "" and AlecMidBetween_active == undefined)
 
 -- Measure Angle: the caddy only (the measurement needs the mouse)
-python.ExecuteFile (AlecTools_path "tools/measureAngleCaddy.py")
+python.ExecuteFile (AlecTools_path "tools/measure/measureAngleCaddy.py")
 CP_commonTest "MeasureAngle" "MeasureAngle"
 CP_check "MeasureAngle has no Start button" ((CP_py "rt.CP_value = len([b for b in cp_caddy().findChildren(QtWidgets.QPushButton) if b.text() == 'Start'])") == 0)
 CP_py "cp_right_click()"
 CP_check "MeasureAngle right click closes" (AlecTools_caddyOpen == "")
-python.ExecuteFile (AlecTools_path "tools/measureAngleCaddy.py")
+python.ExecuteFile (AlecTools_path "tools/measure/measureAngleCaddy.py")
 CP_py "cp_enter()"
 CP_check "MeasureAngle Enter closes" (AlecTools_caddyOpen == "")
 
@@ -192,16 +192,16 @@ CP_boxes[3].pos = [200, 0, 0]
 AlecMidBetween_active = AlecMidBetween_newSession (AlecMidBetween_Settings())
 CP_check "MidBetween pick ended with Esc cancels (pickPoint)" ((AlecMidBetween_outcome AlecMidBetween_active #escape) == #cancel)
 CP_check "MidBetween pick ended with Esc cancels (pickObject)" ((AlecMidBetween_outcome AlecMidBetween_active undefined) == #cancel)
-python.ExecuteFile (AlecTools_path "tools/midBetweenCaddy.py")
+python.ExecuteFile (AlecTools_path "tools/transform/midBetweenCaddy.py")
 CP_escTest "MidBetween" "MidBetween" false
 CP_check "MidBetween Esc ends the session" (AlecMidBetween_active == undefined)
 
-python.ExecuteFile (AlecTools_path "tools/measureAngleCaddy.py")
+python.ExecuteFile (AlecTools_path "tools/measure/measureAngleCaddy.py")
 CP_escTest "MeasureAngle" "MeasureAngle" true
 
 -- the create tools: the caddy of every type
-fileIn (AlecTools_path "tools/createBox.ms")
-fileIn (AlecTools_path "tools/createCylinder.ms")
+fileIn (AlecTools_path "tools/create/createBox.ms")
+fileIn (AlecTools_path "tools/create/createCylinder.ms")
 for family in #(#("CreateBox", AlecCreateBox_shapes()), #("CreateCylinder", AlecCreateCylinder_shapes())) do
 	for shape in family[2] do
 	(
@@ -211,7 +211,7 @@ for family in #(#("CreateBox", AlecCreateBox_shapes()), #("CreateCylinder", Alec
 		CP_escTest (family[1] + " " + shape.name) family[1] true
 	)
 
-fileIn (AlecTools_path "tools/typeTransform.ms")
+fileIn (AlecTools_path "tools/transform/typeTransform.ms")
 for mode in #(#move, #rotate, #scale) do
 (
 	select CP_boxes
@@ -233,17 +233,17 @@ CP_check "pick tag gone" ((CP_py "rt.CP_value = AlecTools_caddy.pick_tag_shown()
 CP_py "cp_escape_watched()"
 CP_check "BBox Esc seen by the key watcher closes" (AlecTools_caddyOpen == "" and (getNodeByName "BBox") == undefined)
 
-fileIn (AlecTools_path "tools/moveToLayer.ms")
+fileIn (AlecTools_path "tools/scene/moveToLayer.ms")
 AlecMoveToLayer_run()
 CP_check "Move to Layer opens" ((CP_py "cp_layer_popup()") == 1)
 
-python.ExecuteFile (AlecTools_path "tools/transformPopup.py")
+python.ExecuteFile (AlecTools_path "tools/transform/transformPopup.py")
 CP_escTest "Transform Popup" "Transform Popup" true
-python.ExecuteFile (AlecTools_path "tools/createPopup.py")
+python.ExecuteFile (AlecTools_path "tools/material/materialCreatePopup.py")
 CP_escTest "Material Create" "Material Create" true
-python.ExecuteFile (AlecTools_path "tools/maxSettings.py")
+python.ExecuteFile (AlecTools_path "tools/setup/maxSettings.py")
 CP_escTest "Max Settings" "Max Settings" true
-python.ExecuteFile (AlecTools_path "tools/toolbarEditor.py")
+python.ExecuteFile (AlecTools_path "tools/setup/toolbarEditor.py")
 CP_escTest "Toolbar Editor" "Toolbar Editor" true
 
 -- the real runs, with the mouse replaced by a timer (CP_tick) that acts once a tool is running (a tool waits for a click, so the run only returns

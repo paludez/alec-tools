@@ -6,6 +6,6 @@ iconName:":/Icons/MaterialEditor/PickMaterialFromObject_24.png"
 (
 	on execute do
 	(
-		AlecTools_runTool "matchMaterial.ms" "AlecMatchMaterial_run()"
+		AlecTools_runTool "material/matchMaterial.ms" "AlecMatchMaterial_run()"
 	)
 )

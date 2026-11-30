@@ -66,7 +66,7 @@ fn AlecTools_load =
 		catch (append errors ((filenameFromPath f) + ": " + (getCurrentException())))
 	)
 	-- after the macros: its buttons run them; it replaces the toolbar of the last load
-	try (python.ExecuteFile (AlecTools_path "tools/toolbar.py"))
+	try (python.ExecuteFile (AlecTools_path "tools/setup/toolbar.py"))
 	catch (append errors ("toolbar.py: " + (getCurrentException())))
 	errors
 )

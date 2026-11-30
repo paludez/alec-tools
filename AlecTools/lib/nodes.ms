@@ -1,4 +1,4 @@
--- Node helpers shared by the tools: groups, the frame of a node, tight bounds, and bounds and average of points.
+-- Node helpers shared by the tools: groups, the frame of a node, tight bounds, bounds and average of points, transforms and vertices.
 
 -- geometry and shapes; camera and light targets are geometry too, so they are left out by class
 fn AlecTools_isMeasurable node =
@@ -96,7 +96,7 @@ fn AlecTools_movableSelection = AlecTools_topLevel (for o in selection where not
 -- the same, 180 degrees about a fixed axis perpendicular to a when they are opposite
 fn AlecTools_rotationBetween a b =
 (
-	if (length a) < 0.001 or (length b) < 0.001 then matrix3 1
+	if (length a) < AlecTools_tiny or (length b) < AlecTools_tiny then matrix3 1
 	else
 	(
 		a = normalize a
@@ -125,6 +125,73 @@ fn AlecTools_useCenter nodes = case getCoordCenter() of
 -- applies the world matrix m (a rotation or a scale, no translation) to a node about a world point
 fn AlecTools_transformAbout n m center =
 	n.transform = n.transform * transMatrix (-center) * m * transMatrix center
+
+-- the nodes put back at their start transforms (one per node) without keys or undo: under Auto Key a preview and its restore leave none
+fn AlecTools_restoreTransforms nodes starts =
+(
+	undo off
+	(
+		with animate off
+		(
+			for i = 1 to nodes.count where isValidNode nodes[i] do nodes[i].transform = starts[i]
+		)
+	)
+)
+
+-- the frame of a plane from 3 points: origin p1, X toward p2, Z the normal, p3 on the side of +Y, no scale; undefined when p2 is on p1
+-- or p3 on the line p1 p2
+fn AlecTools_threePointFrame p1 p2 p3 =
+(
+	local x = p2 - p1
+	local n = cross x (p3 - p1)
+	if length x < AlecTools_tiny or length n < AlecTools_tiny * (length x) then undefined
+	else
+	(
+		local z = normalize n
+		x = normalize x
+		matrix3 x (cross z x) z p1
+	)
+)
+
+-- the world positions of vertices ids of cur (Editable Poly or the Edit Poly modifier) on node. The Edit Poly modifier reads along Max's
+-- reference coordinate system even with node:, so it reads in World and the user's system is put back after.
+-- A plain loop: "for ... collect" with a function parameter inside raises "Bad free thunk"
+fn AlecTools_worldVerts cur node ids =
+(
+	local pts = #()
+	if classOf cur == Edit_Poly then
+	(
+		local system = getRefCoordSys()
+		setRefCoordSys #world
+		for v in ids do append pts (cur.GetVertex v node:node)
+		setRefCoordSys system
+	)
+	else for v in ids do append pts (polyop.getVert node v node:node)
+	pts
+)
+
+-- the Edit Poly modifier ep's pending transform replaced by a new one: op #move (amount a world vector), #rotate (a quat) or #scale (a
+-- point3 of factors) about axis (a matrix3, as RotateSelection / ScaleSelection take it); commit: made permanent. These follow Max's
+-- reference coordinate system, so they run in World and the user's system is put back after, also on an error
+fn AlecTools_editPolyPending ep op amount axis:undefined commit:false =
+(
+	local system = getRefCoordSys()
+	setRefCoordSys #world
+	try
+	(
+		ep.Cancel()
+		ep.SetOperation #Transform
+		case op of
+		(
+			#move: ep.MoveSelection amount
+			#rotate: ep.RotateSelection amount axis:axis
+			default: ep.ScaleSelection amount axis:axis
+		)
+		if commit do ep.Commit()
+	)
+	catch (setRefCoordSys system; throw())
+	setRefCoordSys system
+)
 
 -- the vertices (a bitarray) of the sub-object selection of cur, the current object of the modify panel, at sub-object level level of node;
 -- edges and faces count by their vertices. undefined for a class without vertices to read (splines, other modifiers)

@@ -14,13 +14,13 @@ Pick the rows that match the task and read those doc sections first:
 | Task touches | Read | Copy as template |
 |---|---|---|
 | any MAXScript at all | `docs/max-verified.md` § MAXScript language (short, always) | — |
-| a caddy (Qt panel with options) | `docs/patterns.md` § Caddy tools, § Caddy help | `tools/bbox.ms` + `tools/bboxCaddy.py`, or `tools/distribute.ms` + `tools/distributeCaddy.py` |
+| a caddy (Qt panel with options) | `docs/patterns.md` § Caddy tools, § Caddy help | `tools/create/bbox.ms` + `tools/create/bboxCaddy.py`, or `tools/transform/distribute.ms` + `tools/transform/distributeCaddy.py` |
 | Esc, Cancel, key handling, closing | `docs/patterns.md` § Esc on a caddy — mandatory, no exceptions | — |
-| a popup at the mouse | `docs/patterns.md` § Caddy tools | `tools/typeTransform.ms` + `tools/typeTransformCaddy.py` |
-| picks or clicks in a viewport | `docs/patterns.md` § Viewport tools; `docs/max-verified.md` § Viewport tools and picks | `tools/midBetween.ms` (picks), `tools/measureAngle.ms` (a measuring `tool`) |
+| a popup at the mouse | `docs/patterns.md` § Caddy tools | `tools/transform/typeTransform.ms` + `tools/transform/typeTransformCaddy.py` |
+| picks or clicks in a viewport | `docs/patterns.md` § Viewport tools; `docs/max-verified.md` § Viewport tools and picks | `tools/transform/midBetween.ms` (picks), `tools/measure/measureAngle.ms` (a measuring `tool`) |
 | macros, shortcuts, icons | `docs/patterns.md` § Macros | any `AlecTools/macros/*.mcr` |
 | the toolbar | `docs/patterns.md` § Toolbar | — |
-| materials, maps, lights, render | `docs/max-verified.md` § Materials and maps | `tools/universalConverter.ms` |
+| materials, maps, lights, render | `docs/max-verified.md` § Materials and maps | `tools/convert/universalConverter.ms` |
 | poly/mesh/spline editing | `docs/max-verified.md` § Edit Poly; cover Editable Poly AND the Edit Poly modifier | — |
 | nodes, bounds, rays, layers | `docs/max-verified.md` § Nodes, bounds and rays | — |
 

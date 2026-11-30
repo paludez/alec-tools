@@ -4,5 +4,5 @@ toolTip:"Transform - Rotate Ref"
 buttonText:"Transform - Rotate Ref"
 iconName:":/Icons/CommandPanel/Modify/HairAndFur/RotateSelection_48.png"
 (
-	on execute do AlecTools_runTool "refTransform.ms" "AlecRefTransform_run #rotate"
+	on execute do AlecTools_runTool "transform/refTransform.ms" "AlecRefTransform_run #rotate"
 )

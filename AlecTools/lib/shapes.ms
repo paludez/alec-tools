@@ -1,4 +1,4 @@
--- Create tools (tools/createBox.ms: Box, Plane, Rectangle; tools/createCylinder.ms: Cylinder, Sphere, Circle): one parametric
+-- Create tools (tools/create/createBox.ms: Box, Plane, Rectangle; tools/create/createCylinder.ms: Cylinder, Sphere, Circle): one parametric
 -- object built as a live state that every key and caddy action edits. A tool gives the shape structs of its types; the clicks, UCS,
 -- picks, pivot, types and the tool are here.
 --   UCS (kept for this Max session, shared by the tools): F a face, D 3 points, R world. Align X / Y / Z: 2 clicks set that axis.
@@ -54,7 +54,6 @@ global AlecTools_createSubPoints = #()         -- points clicked so far
 global AlecTools_createHoverPivot = undefined  -- pivot fraction under the mouse
 global AlecTools_createFaceHit = undefined     -- the surface under the mouse at the last move that cast a ray
 global AlecTools_createSnapsWere = undefined   -- snaps before a pick turned them off
-global AlecTools_createMarkerWas = undefined   -- Max's snap marker, hidden while the tool runs
 
 global AlecTools_createMouse = undefined       -- #(viewPoint, worldPoint, snapped)
 global AlecTools_createHoverFrame = undefined  -- frame shown at the mouse (before A, picking a face)
@@ -67,21 +66,13 @@ global AlecTools_createRestart = false
 global AlecTools_createLooping = false         -- AlecTools_createRun is running a tool
 global AlecTools_createNext = undefined        -- #(shapes, type) to start once the running tool ends (a create macro was run)
 
-global AlecTools_createTiny = 0.001            -- shorter = no size, no direction
-global AlecTools_createAxisColors = #(color 224 80 80, color 96 192 96, color 80 128 224)
-global AlecTools_createColor = color 0 200 190
-global AlecTools_createHatchColor = color 0 110 105
-global AlecTools_createHatchLines = 14         -- hatch lines across a base
-global AlecTools_createAxisPixels = 40         -- drawn axis length
-global AlecTools_createCircleSegs = 48         -- lines of a drawn circle
-
 -- math
 
 -- v made perpendicular to n, normalized; undefined if v is along n
 fn AlecTools_createOrth v n =
 (
 	local p = v - n * (dot v n)
-	if length p < AlecTools_createTiny then undefined else normalize p
+	if length p < AlecTools_tiny then undefined else normalize p
 )
 
 -- axes with axis i set to d; the others turn as little as possible, right-handed
@@ -116,20 +107,6 @@ fn AlecTools_createAxesOf m = #(m.row1, m.row2, m.row3)
 
 fn AlecTools_createFrameOf axes origin = matrix3 axes[1] axes[2] axes[3] origin
 
--- the UCS from 3 points: origin p1, X toward p2, p3 on the plane; undefined if they are on one line
-fn AlecTools_createThreePoints p1 p2 p3 =
-(
-	local x = p2 - p1
-	local n = cross x (p3 - p1)
-	if length x < AlecTools_createTiny or length n < AlecTools_createTiny * (length x) then undefined
-	else
-	(
-		local z = normalize n
-		x = normalize x
-		matrix3 x (cross z x) z p1
-	)
-)
-
 -- typed size: negative as typed, else on the mouse's side
 fn AlecTools_createSigned typed live = if typed == undefined then live else if typed < 0 or live >= 0 then typed else -typed
 
@@ -145,9 +122,8 @@ fn AlecTools_createRadius live =
 	if t == undefined then live else (abs t) / (if AlecTools_createByDiameter() then 2.0 else 1.0)
 )
 
--- what the first size box of a round shape shows for radius r, and what Alt+axis measured d puts there
+-- what the first size box of a round shape shows for radius r
 fn AlecTools_createRadiusShown r = if AlecTools_createByDiameter() then 2 * r else r
-fn AlecTools_createRadiusMeasured d = #(1, if AlecTools_createByDiameter() then d else d / 2)
 
 -- the frame the shape is drawn and made in: the frame moved to the center while a diameter is being clicked
 fn AlecTools_createBody = AlecTools_createFrameOf (AlecTools_createAxesOf AlecTools_createFrame) (AlecTools_createShift * AlecTools_createFrame)
@@ -178,13 +154,6 @@ fn AlecTools_createCrossing p1 p2 p3 p4 =
 	if c == undefined then undefined else (c[1] + c[2]) / 2
 )
 
--- the shape's box as #(lo, hi) in the frame
-fn AlecTools_createBounds s =
-(
-	local c = AlecTools_createShape.corners s
-	#([amin c[1].x c[2].x, amin c[1].y c[2].y, amin c[1].z c[2].z], [amax c[1].x c[2].x, amax c[1].y c[2].y, amax c[1].z c[2].z])
-)
-
 -- the point of pivot fraction frac, in the frame
 fn AlecTools_createPivotAt frac s =
 (
@@ -201,7 +170,7 @@ fn AlecTools_createMake frame s =
 	local n = AlecTools_createShape.make s
 	n.transform = n.transform * frame
 	local p = (AlecTools_createPivotAt AlecTools_createPivot s) * frame
-	if distance n.pivot p > AlecTools_createTiny do n.pivot = p
+	if distance n.pivot p > AlecTools_tiny do n.pivot = p
 	n
 )
 
@@ -282,53 +251,28 @@ fn AlecTools_createNearestPivot viewPt =
 	best
 )
 
--- the drawing, used by the shapes
+-- the drawing, used by the shapes (the drawing itself is in lib/overlay.ms)
 
--- the label "name value" of size box i at p (world): orange when typed
-fn AlecTools_createLabel ov p name value i =
-	append ov.labels #(p, name + " " + units.formatValue value, [6, -6, 0], (if AlecTools_createTyped[i] != undefined then color 255 160 40 else yellow))
+-- the size label of size box i at p (world)
+fn AlecTools_createLabel ov p name value i = AlecTools_addSizeLabel ov p name value (AlecTools_createTyped[i] != undefined)
 
 -- the label of a round shape's radius r at p: R, or D in diameter mode
 fn AlecTools_createRadiusLabel ov p r =
 	AlecTools_createLabel ov p (if AlecTools_createByDiameter() then "D" else "R") (AlecTools_createRadiusShown r) 1
 
--- an arc of radius r around c in the plane of the unit vectors u, v (frame coords), from angle a0 to a1 (degrees)
-fn AlecTools_createArc ov c u v r f col a0:0 a1:360 =
-(
-	local n = amax 4 ((AlecTools_createCircleSegs * (a1 - a0) / 360) as integer)
-	local prev = undefined
-	for i = 0 to n do
-	(
-		local a = a0 + (a1 - a0) * (i as float / n)
-		local p = (c + (u * (cos a) + v * (sin a)) * r) * f
-		if prev != undefined do append ov.lines #(prev, p, col)
-		prev = p
-	)
-)
-
--- the hatch of the disc of radius r around c (frame coords, in the plane z = c.z): lines x - y = const across it
-fn AlecTools_createDiscHatch ov c r f =
-(
-	local n = AlecTools_createHatchLines
-	local across = [1, 1, 0] / (sqrt 2.0)
-	local along = [-1, 1, 0] / (sqrt 2.0)
-	for i = 1 to 2 * n - 1 do
-	(
-		local d = (i as float / n - 1) * r
-		local half = sqrt (r * r - d * d)
-		local m = c + across * d
-		append ov.lines #((m - along * half) * f, (m + along * half) * f, AlecTools_createHatchColor)
-	)
-)
-
--- the pivot (cyan), or the pivot places (hovered = red) while picking
+-- the pivot, or the pivot places (the one under the mouse in red) while picking
 fn AlecTools_createPivotOverlay ov s =
 (
 	local f = AlecTools_createBody()
 	if AlecTools_createSub == #pivot then
-		for p in AlecTools_createShape.pivotFracs() do
-			append ov.points #((AlecTools_createPivotAt p s) * f, (if p == AlecTools_createHoverPivot then red else yellow))
-	else append ov.points #((AlecTools_createPivotAt AlecTools_createPivot s) * f, (color 0 220 255))
+	(
+		-- a plain loop: "for ... collect" with a function parameter inside raises "Bad free thunk"
+		local fracs = AlecTools_createShape.pivotFracs()
+		local places = #()
+		for p in fracs do append places ((AlecTools_createPivotAt p s) * f)
+		AlecTools_addPivotPlaces ov places (findItem fracs AlecTools_createHoverPivot)
+	)
+	else AlecTools_addPivot ov ((AlecTools_createPivotAt AlecTools_createPivot s) * f)
 )
 
 -- the points of a pick and the mouse, joined (the 2 lines of an intersection apart); the distance measured, the origin found
@@ -337,13 +281,12 @@ fn AlecTools_createPickOverlay ov =
 	local m = AlecTools_createMouse
 	local points = AlecTools_createSubPoints + (if m != undefined then #(AlecTools_createPickAt m[1] m[2] m[3]) else #())
 	local sub = AlecTools_createSub
-	local col = if sub == #axis or sub == #measure then AlecTools_createAxisColors[AlecTools_createSubAxis] else yellow
-	for i = 2 to points.count where sub != #cross or i != 3 do append ov.lines #(points[i - 1], points[i], col)
-	if sub == #measure and points.count == 2 do
-		append ov.labels #((points[1] + points[2]) / 2, units.formatValue (distance points[1] points[2]), [6, -6, 0])
+	local col = if sub == #axis or sub == #measure then AlecTools_axisColors[AlecTools_createSubAxis] else yellow
+	AlecTools_addPickPath ov points col gapAt:(if sub == #cross then 3 else 0)
+	if sub == #measure and points.count == 2 do AlecTools_addDistanceLabel ov points[1] points[2]
 	local found = if sub == #mid and points.count == 2 then (points[1] + points[2]) / 2
 		else if sub == #cross and points.count == 4 then AlecTools_createCrossing points[1] points[2] points[3] points[4] else undefined
-	if found != undefined do append ov.points #(found, white)
+	if found != undefined do AlecTools_addFoundPoint ov found
 )
 
 fn AlecTools_createBuildOverlay =
@@ -358,30 +301,15 @@ fn AlecTools_createBuildOverlay =
 	if AlecTools_createSubPoints.count > 0 do AlecTools_createPickOverlay ov
 	if AlecTools_createSub == #moveA and AlecTools_createHoverFrame != undefined do
 		append ov.lines #(AlecTools_createFrame.row4, AlecTools_createHoverFrame.row4, white)
+	local mp = AlecTools_createMouse
+	if mp != undefined and mp[3] == true do ov.snap = mp[2]
 	ov
-)
-
--- frame axes at its origin, fixed length on screen
-fn AlecTools_createDrawAxes m =
-(
-	local o = gw.hTransPoint m.row4
-	for i = 1 to 3 do
-	(
-		local e = gw.hTransPoint (m.row4 + (AlecTools_createAxesOf m)[i])
-		local d = [e.x - o.x, e.y - o.y, 0]
-		if length d > 0.01 do
-		(
-			local tip = o + (normalize d) * AlecTools_createAxisPixels
-			gw.setColor #line AlecTools_createAxisColors[i]
-			gw.hPolyline #(o, tip) false
-		)
-	)
 )
 
 -- the frame at the mouse while it matters, else the object's
 fn AlecTools_createShownFrame = if AlecTools_createHoverFrame != undefined then AlecTools_createHoverFrame else AlecTools_createFrame
 
--- the axes and a square at the origin, a green square where a snap caught the mouse
+-- the overlay (its snap square too), then the axes and a square at the origin
 fn AlecTools_createDraw =
 (
 	if AlecTools_createOverlay != undefined do
@@ -389,13 +317,7 @@ fn AlecTools_createDraw =
 		AlecTools_drawOverlay AlecTools_createOverlay
 		gw.setTransform (matrix3 1)
 		local m = AlecTools_createShownFrame()
-		if m != undefined do
-		(
-			AlecTools_createDrawAxes m
-			gw.hMarker (gw.hTransPoint m.row4) #hollowBox color:white
-		)
-		local mp = AlecTools_createMouse
-		if mp != undefined and mp[3] == true do gw.hMarker (gw.hTransPoint mp[2]) #smallHollowBox color:green
+		if m != undefined do AlecTools_drawFrame m
 		gw.enlargeUpdateRect #whole
 		gw.updateScreen()
 	)
@@ -418,11 +340,12 @@ fn AlecTools_createPrompt =
 (
 	local head = "Create " + AlecTools_createShape.name + ": "
 	local axisName = #("X", "Y", "Z")[AlecTools_createSubAxis]
+	local measured = if AlecTools_createSubAxis == 3 and AlecTools_createShape.name == "Rectangle" then "Rad" else axisName
 	local point = (AlecTools_createSubPoints.count + 1) as string
 	case AlecTools_createSub of
 	(
 		#axis: head + axisName + " axis, click point " + point + " of 2 | right click = back"
-		#measure: head + "measure " + axisName + ", click point " + point + " of 2 | right click = back"
+		#measure: head + "measure " + measured + ", click point " + point + " of 2 | right click = back"
 		#three: head + "UCS, click point " + point + " of 3 (origin, X, plane) | right click = back"
 		#mid: head + "origin in the middle, click point " + point + " of 2 | right click = back"
 		#cross: head + "origin at the intersection, click point " + point + " of 4 (2 lines) | right click = back"
@@ -550,7 +473,7 @@ fn AlecTools_createTrackStep viewPt worldPt snapped = case AlecTools_createStep 
 		(
 			-- the center halfway to the mouse, or a typed radius away toward it
 			AlecTools_createClicked = AlecTools_createShape.fromBase (p / 2)
-			local dir = if length p < AlecTools_createTiny then [1, 0, 0] else normalize p
+			local dir = if length p < AlecTools_tiny then [1, 0, 0] else normalize p
 			AlecTools_createShift = dir * (AlecTools_createSizeNow()).x
 		)
 		else
@@ -602,7 +525,7 @@ fn AlecTools_createPointsDone =
 			local plane = AlecTools_createPlane()
 			AlecTools_createSetUcs (AlecTools_createFrameOf (AlecTools_createWithAxis (AlecTools_createAxesOf plane) i (p[2] - p[1])) plane.row4)
 		)
-		default: AlecTools_createSetUcs (AlecTools_createThreePoints p[1] p[2] p[3])
+		default: AlecTools_createSetUcs (AlecTools_threePointFrame p[1] p[2] p[3])
 	)
 	AlecTools_createLeaveSub()
 )
@@ -614,8 +537,8 @@ fn AlecTools_createPickPoint p =
 	local sub = AlecTools_createSub
 	local p0 = AlecTools_createSubPoints
 	local n = p0.count
-	local fine = n == 0 or (sub == #cross and n == 2) or distance p p0[n] >= AlecTools_createTiny
-	if fine and sub == #three and n == 2 and (AlecTools_createThreePoints p0[1] p0[2] p) == undefined do
+	local fine = n == 0 or (sub == #cross and n == 2) or distance p p0[n] >= AlecTools_tiny
+	if fine and sub == #three and n == 2 and (AlecTools_threePointFrame p0[1] p0[2] p) == undefined do
 	(
 		AlecTools_hint "The 3 points are on one line"
 		fine = false
@@ -682,7 +605,7 @@ fn AlecTools_createRetrack =
 
 -- back to the height step when the shape needs it again and its height was never clicked (W / E off, a typed height cleared)
 fn AlecTools_createHeightBack =
-	if AlecTools_createStep == #defined and AlecTools_createShape.needsHeight() and abs AlecTools_createClicked.z < AlecTools_createTiny do
+	if AlecTools_createStep == #defined and AlecTools_createShape.needsHeight() and abs AlecTools_createClicked.z < AlecTools_tiny do
 		AlecTools_createStep = #height
 
 -- typed size i (a size box, from 1), undefined = cleared; any step
@@ -700,11 +623,18 @@ fn AlecTools_createEnter =
 	if AlecTools_createRunning do AlecTools_createRetrack()
 )
 
+-- true while a sub-mode runs, and then says so: the other keys wait for it
+fn AlecTools_createBusy =
+(
+	local busy = AlecTools_createSub != undefined
+	if busy do AlecTools_hint "Finish or right click the pick first"
+	busy
+)
+
 -- a sub-mode; not inside another one. noSnaps: a pick on the real mouse
 fn AlecTools_createStartSub kind axis:1 noSnaps:false =
 (
-	if AlecTools_createSub != undefined then AlecTools_hint "Finish or right click the pick first"
-	else
+	if not (AlecTools_createBusy()) do
 	(
 		AlecTools_createSub = kind
 		AlecTools_createSubAxis = axis
@@ -782,8 +712,7 @@ fn AlecTools_createSetType typeName =
 (
 	local old = AlecTools_createShape
 	local target = AlecTools_createShapeNamed typeName
-	if AlecTools_createSub != undefined then AlecTools_hint "Finish or right click the pick first"
-	else if target.name != old.name do
+	if not (AlecTools_createBusy()) and target.name != old.name do
 	(
 		old.held = deepCopy AlecTools_createTyped
 		AlecTools_createTyped = for i = 1 to target.sizeCount collect (if i <= target.shared then AlecTools_createTyped[i] else target.held[i])
@@ -807,12 +736,14 @@ fn AlecTools_createNextType =
 -- N: the object made, the next one started
 fn AlecTools_createAndNext =
 (
-	if AlecTools_createSub != undefined then AlecTools_hint "Finish or right click the pick first"
-	else if AlecTools_createStep != #defined then AlecTools_hint "New: after the sizes are set"
-	else
+	if not (AlecTools_createBusy()) do
 	(
-		AlecTools_createCommit goOn:true
-		if AlecTools_createRunning do AlecTools_createRetrack()
+		if AlecTools_createStep != #defined then AlecTools_hint "New: after the sizes are set"
+		else
+		(
+			AlecTools_createCommit goOn:true
+			if AlecTools_createRunning do AlecTools_createRetrack()
+		)
 	)
 )
 
@@ -829,8 +760,7 @@ fn AlecTools_createSetPivot kind =
 (
 	if AlecTools_createStep == #corner then AlecTools_hint "Pivot: after the origin"
 	else if kind == 3 then AlecTools_createStartSub #pivot noSnaps:true
-	else if AlecTools_createSub != undefined then AlecTools_hint "Finish or right click the pick first"
-	else
+	else if not (AlecTools_createBusy()) do
 	(
 		AlecTools_createPivot = if kind == 1 then [0.5, 0.5, 0] else [0.5, 0.5, 0.5]
 		AlecTools_createRetrack()
@@ -852,8 +782,7 @@ fn AlecTools_createToggleAutoGrid =
 -- R: the UCS back to world
 fn AlecTools_createResetUcs =
 (
-	if AlecTools_createSub != undefined then AlecTools_hint "Finish or right click the pick first"
-	else
+	if not (AlecTools_createBusy()) do
 	(
 		AlecTools_createSetUcs (matrix3 1)
 		AlecTools_createRetrack()
@@ -951,11 +880,8 @@ fn AlecTools_createSession shapes typeName =
 	AlecTools_createReset()
 	AlecTools_runPython AlecTools_createShape.caddy
 	AlecTools_createRunning = true
-	AlecTools_createMarkerWas = snapMode.display
-	snapMode.display = false
-	try (AlecTools_withSnaps AlecTools_createLoop)
-	catch (snapMode.display = AlecTools_createMarkerWas; throw())
-	snapMode.display = AlecTools_createMarkerWas
+	-- Max's snap marker is hidden while the tool runs: it draws its own
+	AlecTools_withSnaps AlecTools_createLoop ownMark:true
 	-- withSnaps already put the snaps back
 	AlecTools_createSub = undefined
 	AlecTools_createSnapsWere = undefined

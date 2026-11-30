@@ -6,7 +6,7 @@ iconName:":/Icons/Common/Toggle/Visible_off_24.png"
 (
 	on execute do
 	(
-		AlecTools_runTool "smartVisibility.ms" "AlecSmartVis_run #hide"
+		AlecTools_runTool "scene/smartVisibility.ms" "AlecSmartVis_run #hide"
 	)
 )
 
@@ -18,7 +18,7 @@ iconName:":/Icons/MainUI/HideNonselectedCurves_24.png"
 (
 	on execute do
 	(
-		AlecTools_runTool "smartVisibility.ms" "AlecSmartVis_run #hideUnselected"
+		AlecTools_runTool "scene/smartVisibility.ms" "AlecSmartVis_run #hideUnselected"
 	)
 )
 
@@ -30,6 +30,6 @@ iconName:":/Icons/Common/Toggle/Visible_on_24.png"
 (
 	on execute do
 	(
-		AlecTools_runTool "smartVisibility.ms" "AlecSmartVis_run #unhideAll"
+		AlecTools_runTool "scene/smartVisibility.ms" "AlecSmartVis_run #unhideAll"
 	)
 )

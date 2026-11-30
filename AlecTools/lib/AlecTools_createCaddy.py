@@ -5,8 +5,6 @@ that one in its place. Holds the keyboard: a text box keeps the focus, taken bac
 Reloaded by lib/common.ms at every load, after AlecTools_caddy.
 """
 
-import ctypes
-
 from pymxs import runtime as rt
 from PySide6 import QtCore, QtGui, QtWidgets
 
@@ -14,8 +12,6 @@ import AlecTools_caddy
 
 SIZE_TEXT = r"[0-9.,+*/() -]*"
 SEGS_TEXT = r"[0-9]*"
-# the most segments a box takes (a typo of 99999 would hang Max when the object is made)
-SEGS_MAX = 200
 FIELD_WIDTH = 56
 CHIP_PAD = "1px 3px"
 AXIS_KEYS = [QtCore.Qt.Key_X, QtCore.Qt.Key_Y, QtCore.Qt.Key_Z]
@@ -64,6 +60,7 @@ def help_text(own):
     return "\n".join(own + [
         "Type: E the next one, at any step.",
         "Size: typed sizes hold (+ - * / work). Tab: next box. Enter: next step.",
+        "    Alt+D: the size boxes, one after another.",
         HELP_DRAG,
         "    Right click on a box: a size follows the mouse again, segments back to the default.",
     ] + HELP_PICKS + [
@@ -87,8 +84,13 @@ class Chip(QtWidgets.QPushButton):
         layout.setContentsMargins(7, 2, 7, 2)
         layout.addWidget(self.label)
         self.setMinimumSize(self.label.sizeHint() + QtCore.QSize(14, 4))
+        self.shown = None
 
+    # called on every mouse move: the style is set only when the state changes
     def display(self, on, enabled):
+        if (on, enabled) == self.shown:
+            return
+        self.shown = (on, enabled)
         AlecTools_caddy.set_quietly(self, self.setChecked, on)
         self.setEnabled(enabled)
         key = "disabled" if not enabled else "value" if on else "text"
@@ -151,7 +153,7 @@ class CreateCaddy(AlecTools_caddy.Caddy):
     SEGS = []
     # the MAXScript global holding the type's segments
     SEGS_GLOBAL = ""
-    # the segments row's name, what its boxes count and the most they take
+    # the segments row's name, what its boxes count and the most they take (a typo of 99999 would hang Max when the object is made)
     SEGS_LABEL = "Segs"
     SEGS_WORD = "segments"
     SEGS_MAX = 200
@@ -193,7 +195,7 @@ class CreateCaddy(AlecTools_caddy.Caddy):
         line.textChanged.connect(lambda text: self.changed(i, text))
         return line
 
-    # boxes with letters in the axis colors, like Move's (tools/typeTransformCaddy.py)
+    # boxes with letters in the axis colors, like Move's (tools/transform/typeTransformCaddy.py)
     def field_row(self, label, boxes, pattern, suffix):
         row = QtWidgets.QHBoxLayout()
         row.setSpacing(4)
@@ -278,7 +280,7 @@ class CreateCaddy(AlecTools_caddy.Caddy):
                "B": pivot == 1 and sub != "pivot", "C": pivot == (1 if self.FLAT else 2) and sub != "pivot",
                "V": sub == "pivot" or pivot == 3}
         for i, key in enumerate("XYZ"):
-            lit[key] = sub in ("axis", "measure") and axis == i + 1
+            lit[key] = sub == "axis" and axis == i + 1
         for name in self.TYPES:
             lit[name] = name == self.TYPE
         placed = step != "corner"
@@ -302,6 +304,10 @@ class CreateCaddy(AlecTools_caddy.Caddy):
     # the next box in direction step (1 or -1)
     def next_box(self, step):
         return (self.current + step) % len(self.lines)
+
+    # Alt+D: from a size box the next size box, from a segments box the first one
+    def next_size_box(self):
+        return (self.current + 1) % len(self.SIZES) if self.current < len(self.SIZES) else 0
 
     # the segments box being left shows the number used
     def settle(self):
@@ -360,8 +366,17 @@ class CreateCaddy(AlecTools_caddy.Caddy):
 
     # command keys; the rest is typed
     def eventFilter(self, watched, event):
-        if event.type() != QtCore.QEvent.KeyPress:
+        if event.type() not in (QtCore.QEvent.ShortcutOverride, QtCore.QEvent.KeyPress):
             return False
+        alt = event.modifiers() == QtCore.Qt.AltModifier
+        size_jump = alt and event.key() == QtCore.Qt.Key_D
+        measure = alt and event.key() in AXIS_KEYS[:self.MEASURE_AXES]
+        # Alt+D, X, Y, Z are claimed here: a Max shortcut on the same keys would take them
+        if event.type() == QtCore.QEvent.ShortcutOverride:
+            if not (size_jump or measure):
+                return False
+            event.accept()
+            return True
         char = event.text().upper()
         plain = bool(char) and not (event.modifiers() & (QtCore.Qt.ControlModifier | QtCore.Qt.AltModifier))
         if event.key() in (QtCore.Qt.Key_Return, QtCore.Qt.Key_Enter):
@@ -373,7 +388,9 @@ class CreateCaddy(AlecTools_caddy.Caddy):
             self.go_to(self.next_box(-1))
         elif event.modifiers() == QtCore.Qt.ControlModifier and event.key() in UNDO_COMMANDS:
             rt.execute(UNDO_COMMANDS[event.key()])
-        elif event.modifiers() & QtCore.Qt.AltModifier and event.key() in AXIS_KEYS[:self.MEASURE_AXES]:
+        elif size_jump:
+            self.go_to(self.next_size_box())
+        elif measure:
             rt.AlecTools_createMeasure(AXIS_KEYS.index(event.key()) + 1)
         elif plain and char in self.calls:
             self.run(self.calls[char])
@@ -402,7 +419,7 @@ class CreateCaddy(AlecTools_caddy.Caddy):
 
     # timer: take the keyboard back from Max while the mouse is over the viewport; Tab goes to the first box
     def keep_keys(self):
-        tab = bool(ctypes.windll.user32.GetAsyncKeyState(VK_TAB) & 0x8000)
+        tab = AlecTools_caddy.button_down(VK_TAB)
         fresh_tab = tab and not self.tab_was_down
         self.tab_was_down = tab
         if QtWidgets.QApplication.activeWindow() != AlecTools_caddy.GetQMaxMainWindow() or not self.buttons_up():

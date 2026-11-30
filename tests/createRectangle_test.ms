@@ -10,11 +10,11 @@ global CR_near = fn near a b = distance a b < 0.01
 global CR_py = fn py code = (CR_value = undefined; python.Execute code; CR_value)
 global CR_bounds = fn bounds n m = nodeGetBoundingBox n m
 -- the hatch lines of the overlay (the hatch color)
-global CR_hatch = fn hatch = for l in (AlecTools_createBuildOverlay()).lines where l.count > 2 and l[3] == AlecTools_createHatchColor collect l
+global CR_hatch = fn hatch = for l in (AlecTools_createBuildOverlay()).lines where l.count > 2 and l[3] == AlecTools_hatchColor collect l
 -- true when p is inside the rectangle lo..hi with corner radius r
 global CR_inside = fn inside p lo hi r = distance p [amax (lo.x + r) (amin p.x (hi.x - r)), amax (lo.y + r) (amin p.y (hi.y - r)), 0] <= r + 0.01
 
-fileIn (AlecTools_path "tools/createBox.ms")
+fileIn (AlecTools_path "tools/create/createBox.ms")
 global CR_saved = #(AlecTools_createUcs, AlecTools_recallSettings "Create" (AlecTools_CreateSettings()), deepCopy AlecCreateRectangle_segs)
 
 python.Execute @"
@@ -117,7 +117,7 @@ global CR_rounded = fn rounded signs =
 	CR_check ("rounded " + signs as string + ": hatch inside the corners") (lines.count > 15 and out == 0)
 	local drawn = 0
 	out = 0
-	for l in (AlecTools_createBuildOverlay()).lines where l.count > 2 and l[3] != AlecTools_createHatchColor do
+	for l in (AlecTools_createBuildOverlay()).lines where l.count > 2 and l[3] != AlecTools_hatchColor do
 	(
 		drawn += 1
 		if not (CR_inside l[1] lo hi 7.9 and CR_inside l[2] lo hi 7.9) do out += 1
@@ -169,7 +169,7 @@ if CR_made != undefined do delete CR_made
 
 -- the caddy and its keys
 AlecTools_createReset()
-AlecTools_runPython "createBoxCaddy.py"
+AlecTools_runPython "create/createBoxCaddy.py"
 AlecTools_createRunning = true
 CR_check "caddy open" (AlecTools_caddyOpen == "CreateBox")
 CR_check "chips: Rectangle and C lit, T, W, N, no B" ((CR_py "c = cr_caddy(); rt.CR_value = c.chips['Rectangle'].isChecked() and c.chips['C'].isChecked() and 'T' in c.chips and 'W' in c.chips and 'N' in c.chips and 'B' not in c.chips") == true)
@@ -185,7 +185,10 @@ CR_py "cr_key(QtCore.Qt.Key_T, 't')"
 CR_check "T: center, chip lit" (AlecTools_createOptions.centered and (CR_py "rt.CR_value = cr_caddy().chips['T'].isChecked()") == true)
 CR_py "cr_key(QtCore.Qt.Key_T, 't')"
 CR_py "cr_key(QtCore.Qt.Key_Z, '', QtCore.Qt.AltModifier)"
-CR_check "Alt+Z: no measure" (AlecTools_createSub == undefined)
+CR_check "Alt+Z: measure Rad, no align chip lit" (AlecTools_createSub == #measure and AlecTools_createSubAxis == 3 and 	matchPattern (AlecTools_createPrompt()) pattern:"*measure Rad,*" and (CR_py "rt.CR_value = cr_caddy().chips['Z'].isChecked()") == false)
+AlecTools_createClick [0, 0] [0, 0, 0] true
+AlecTools_createClick [0, 0] [3, 0, 0] true
+CR_check "measured Rad shown" (AlecTools_createTyped[3] == 3 and (CR_py "rt.CR_value = cr_caddy().lines[2].text()") == "3")
 CR_py "cr_key(QtCore.Qt.Key_Y, '', QtCore.Qt.AltModifier)"
 CR_check "Alt+Y: measure Y" (AlecTools_createSub == #measure and AlecTools_createSubAxis == 2)
 AlecTools_createClick [0, 0] [0, 0, 0] true

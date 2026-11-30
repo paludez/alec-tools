@@ -1,21 +1,25 @@
 -- Shared helpers for Alec Tools. Every lib/*.ms is loaded by AlecTools_load before the macros.
 
--- the Python side: lib/ and tools/ go on sys.path once here, so a tool's .py only imports AlecTools_caddy (or a tools/ module);
--- the lib modules are reloaded at every load (AlecTools_caddy first, the others build on it), so a Reload picks up their changes
+-- the Python side: lib/ and every group folder of tools/ go on sys.path once here, so a tool's .py imports AlecTools_caddy or any
+-- tools/ module by name; the modules imported by name are reloaded at every load (each after those it imports), so a Reload picks up
+-- their changes
 python.Execute "
-import sys, importlib
+import os, sys, importlib
 from pymxs import runtime as rt
-for _d in ('lib', 'tools'):
-    _p = rt.AlecTools_path(_d)
+_tools = rt.AlecTools_path('tools')
+_groups = [os.path.join(_tools, _d) for _d in sorted(os.listdir(_tools)) if _d != '__pycache__' and os.path.isdir(os.path.join(_tools, _d))]
+for _p in [rt.AlecTools_path('lib')] + _groups:
     if _p not in sys.path:
         sys.path.append(_p)
-for _m in ('AlecTools_caddy', 'AlecTools_createCaddy'):
+for _m in ('AlecTools_caddy', 'AlecTools_createCaddy', 'smeCursor', 'smeWire'):
     if _m in sys.modules:
         importlib.reload(sys.modules[_m])
 "
 
 -- the ini of Alec Tools: where the toolbar is docked and where each caddy was left, one section per tool
 fn AlecTools_iniFile = (getDir #userScripts) + "/AlecTools.ini"
+
+global AlecTools_tiny = 0.001  -- shorter = no size, no direction
 
 -- set by a right click on a toolbar button just before it runs the macro, read once by AlecTools_wantsOptions
 global AlecTools_optionsClick = false
@@ -136,20 +140,26 @@ fn AlecTools_switchTool section file call =
 	)
 )
 
--- runs f (a function that picks or starts a tool) with Max's snap toggle set to on: and its rubber band off, and puts both back after,
--- also when f stops with an error
-fn AlecTools_withSnaps f on:true =
+-- the snap toggle, rubber band and marker put back as AlecTools_withSnaps found them
+fn AlecTools_restoreSnaps was = (snapMode.active = was[1]; snapMode.displayRubberBand = was[2]; snapMode.display = was[3])
+
+-- runs f (a function that picks or starts a tool) with Max's snap toggle set to on: and its rubber band off, and puts them back after,
+-- also when f stops with an error. ownMark: Max's snap marker hidden too, for a tool that draws its own (overlay snap): Max's marker
+-- can sit on another snap than the point the tool gets (a vertex caught, the marker on the middle of an edge)
+fn AlecTools_withSnaps f on:true ownMark:false =
 (
-	local wasOn = snapMode.active
-	local wasBand = snapMode.displayRubberBand
+	local was = #(snapMode.active, snapMode.displayRubberBand, snapMode.display)
 	snapMode.active = on
 	-- Max's own rubber band would draw a line from the first picked point to the mouse, over the tool's own lines
 	snapMode.displayRubberBand = false
-	local result = try (f()) catch (snapMode.active = wasOn; snapMode.displayRubberBand = wasBand; throw())
-	snapMode.active = wasOn
-	snapMode.displayRubberBand = wasBand
+	if ownMark do snapMode.display = false
+	local result = try (f()) catch (AlecTools_restoreSnaps was; throw())
+	AlecTools_restoreSnaps was
 	result
 )
+
+-- in a tool's handler: p (its worldPoint) when a snap caught the mouse, else undefined
+fn AlecTools_snapPoint p = if snapMode.hit == true then p
 
 -- the renderers installed on this machine (the work laptop may lack one)
 fn AlecTools_hasVRay = VRayMtl != undefined
@@ -168,6 +178,11 @@ fn AlecTools_mapOutput item =
 	)
 	else item
 )
+
+-- the map behind a channel node made by AlecTools_mapOutput, or the map itself
+fn AlecTools_mapSource m = if classOf m == MultiOutputChannelTexmapToTexmap and m.sourceMap != undefined then m.sourceMap else m
+
+fn AlecTools_isUberBitmap m = classOf m == OSLMap and matchPattern m.OSLShaderName pattern:"UberBitmap*"
 
 -- the end of a batch tool (the converters): the summary in the Listener with one indented line per detail, and in the prompt
 fn AlecTools_report summary details =

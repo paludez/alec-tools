@@ -7,10 +7,11 @@
   - `AlecTools_toggleTool section file call`: a tool that opens its caddy at once; pressed again, the caddy closes (as Cancel).
   - `AlecTools_runCaddyTool section file fnName`: a click applies at once with the last settings, Shift+Click or a right click on its toolbar button opens the caddy (Universal Converter, Map Converter, Light Converter).
   - `AlecTools_switchTool section file call`: Move, Rotate, Scale, Transform Popup and Material Create, which give way to each other: the open one is accepted, then the new one opens. Their caddies know each other's shortcuts from Max's hotkey file (`ToggleKey` in `lib/AlecTools_caddy.py`).
-  - `AlecTools_runPython file`: a tool that is only a `.py`; a caddy made this way toggles itself (see the end of `tools/maxSettings.py`).
+  - `AlecTools_runPython file`: a tool that is only a `.py`; a caddy made this way toggles itself (see the end of `tools/setup/maxSettings.py`).
+- `file` is relative to `tools/` (`"transform/midBetween.ms"`). A tool's files go in the folder of its macro group: `create`, `transform`, `measure`, `material`, `convert`, `setup`; Visibility and Layer share `scene`. A new group gets a new folder; lib/common.ms puts every folder of `tools/` on `sys.path`, so a `.py` imports a module of another folder by its name alone.
 - Reload Alec Tools is the one exception: it must work when lib is broken.
 - **One name per action, the same everywhere.** `toolTip` and `buttonText` are the same text, `Group - Name` (`Pivot - Center`, `Transform - Move`, `Measure - Angle`; groups so far: Pivot, Transform, Measure, Create, Material, Convert, Visibility, Layer, Setup), short, with no description in it. That is the name in the Hotkey Editor, on the toolbar and in the Edit Toolbar list. A new macro joins an existing group when one fits, and is named like its siblings. Inside a tool (caddy section and title, prompt line, undo entry, help texts) the same name is used without the group (`Move`, `Measure Angle`), or with it and no dash when the name alone says too little (`Material Create`). A macro's `macroScript` name is the one thing that may differ (`Grab` for Move): shortcuts are saved by it, so it is never renamed. How a tool is used goes in its caddy's `HELP`.
-- Every macro has an `iconName:`: the icon the user named, or else a real Max icon that fits, checked to exist (the Icon Browser macro lists them) and not used by another macro. A tool the user starts by hand also goes into `DEFAULTS["buttons"]` in `tools/AlecToolbar.py`.
+- Every macro has an `iconName:`: the icon the user named, or else a real Max icon that fits, checked to exist (the Icon Browser macro lists them) and not used by another macro. A tool the user starts by hand also goes into `DEFAULTS["buttons"]` in `tools/setup/AlecToolbar.py`.
 
 ## Caddy tools
 
@@ -68,11 +69,13 @@ Checking it:
 - A tool that waits for a click (`pickObject` / `pickPoint`) runs it through `AlecTools_withPickTag text f`, so the bright tag shows in the viewport while it waits; the tag never closes a caddy.
 - A tool that measures in the viewport is a `tool` started with `startTool` (see `measure*.ms`): the first click comes twice, skip `clickno == 2`; a right click ends and clears.
 - Status messages go to `displayTempPrompt` / `replacePrompt`, starting with the tool's name. Lengths through `units.formatValue`.
+- Viewport drawing goes through `lib/overlay.ms`: fill an `AlecTools_Overlay` with its `AlecTools_add*` helpers (arcs, hatches, size labels, pivot places, pick paths) when something changes, draw it with `AlecTools_drawOverlay` in the redraw callback. A tool keeps only what decides what to draw (its state); the shapes, colors and labels themselves are shared, so a new tool (Edit Pivot, for example) looks like the create tools.
+- A `tool` that clicks points with snaps runs through `AlecTools_withSnaps f ownMark:true` and draws its own snap mark: in `freeMove` / `mouseMove` it keeps `AlecTools_snapPoint worldPoint` and puts it in its overlay's `snap`, and the clicked points go into `points` (squares). Max's own snap marker can sit on another snap than the point the tool gets (a vertex caught, the marker on the middle of an edge), so it stays hidden.
 
 ## Toolbar
 
-- The Alec Tools toolbar is a Qt `QToolBar` on the Max main window: `tools/AlecToolbar.py`, created by `tools/toolbar.py` at the end of `AlecTools_load`. The field rows, also used by the Transform Popup, are in `tools/AlecToolbarFields.py`, the editor in `tools/AlecToolbarEditor.py`.
+- The Alec Tools toolbar is a Qt `QToolBar` on the Max main window: `tools/setup/AlecToolbar.py`, created by `tools/setup/toolbar.py` at the end of `AlecTools_load`. The field rows, also used by the Transform Popup, are in `tools/setup/AlecToolbarFields.py`, the editor in `tools/setup/AlecToolbarEditor.py`.
 - Each button runs a macro (`macros.run "Alec Tools" name`) with the macro's own text and `iconName:`.
 - The buttons, order, separators and looks are kept in `AlecTools.toolbar.json` in `getDir #userScripts` (defaults in `DEFAULTS`), edited with the Edit Toolbar macro; the dock edge is in the ini. A right click on the toolbar opens no menu.
 - Buttons whose macro reads `AlecTools_wantsOptions()` are listed in `WITH_OPTIONS` (right click = options, corner triangle).
-- Checked buttons and fields refresh on Max's own events (`tools/toolbarEvents.ms`: a NodeEventCallback for selection, transform and geometry, plus units and scene changes) and when the mouse enters the toolbar (Use Center has no event); no timer.
+- Checked buttons and fields refresh on Max's own events (`tools/setup/toolbarEvents.ms`: a NodeEventCallback for selection, transform and geometry, plus units and scene changes) and when the mouse enters the toolbar (Use Center has no event); no timer.

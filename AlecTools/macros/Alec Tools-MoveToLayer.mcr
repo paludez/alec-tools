@@ -6,6 +6,6 @@ iconName:":/Icons/Layers/AddSelectionToCurrentLayer_24.png"
 (
 	on execute do
 	(
-		AlecTools_runTool "moveToLayer.ms" "AlecMoveToLayer_run()"
+		AlecTools_runTool "scene/moveToLayer.ms" "AlecMoveToLayer_run()"
 	)
 )

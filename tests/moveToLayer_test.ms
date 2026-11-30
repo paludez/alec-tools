@@ -25,7 +25,7 @@ def mtl_name(text):
     p.name_done(box, True)
 "
 
-fileIn (AlecTools_path "tools/moveToLayer.ms")
+fileIn (AlecTools_path "tools/scene/moveToLayer.ms")
 
 -- the scene side
 global MTL_a = AlecMoveToLayer_create "MTL_A" undefined

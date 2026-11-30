@@ -1,7 +1,7 @@
 -- SME Wire: the screen search for the output socket, on drawn images (no editor needed). The wire itself needs the real mouse over a
 -- visible editor and is a hand check, and so is the node under the mouse. The inputs, the connecting and the menu are run in a view.
 
-fileIn (AlecTools_path "tools/smeWire.ms")
+fileIn (AlecTools_path "tools/material/smeWire.ms")
 
 global SW_failed = #()
 global SW_result = undefined

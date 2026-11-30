@@ -1,8 +1,8 @@
 -- Type Transform at sub-object level: Editable Poly, Edit Poly, Editable Mesh, Editable Spline, and the Gizmo / Center of a modifier.
--- The caddy is not opened: the begin / preview / accept / end functions of tools/typeTransform.ms are called as the caddy calls them.
+-- The caddy is not opened: the begin / preview / accept / end functions of tools/transform/typeTransform.ms are called as the caddy calls them.
 -- Every result is read after an accept: the pending operation of the Edit Poly modifier is not in a snapshot before it.
 
-fileIn (AlecTools_path "tools/typeTransform.ms")
+fileIn (AlecTools_path "tools/transform/typeTransform.ms")
 
 global TT_failed = #()
 

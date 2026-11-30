@@ -6,6 +6,6 @@ iconName:":/Icons/MaterialEditor/MakeLinkedMaterial_24.png"
 (
 	on execute do
 	(
-		AlecTools_runTool "smeWire.ms" "AlecSmeWire_run()"
+		AlecTools_runTool "material/smeWire.ms" "AlecSmeWire_run()"
 	)
 )

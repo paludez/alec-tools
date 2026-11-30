@@ -10,7 +10,7 @@ global CB_py = fn py code = (CB_value = undefined; python.Execute code; CB_value
 global CB_bounds = fn bounds n m = nodeGetBoundingBox n m
 global CB_screen = fn screen p = (gw.setTransform (matrix3 1); local s = gw.wTransPoint p; [s.x, s.y])
 
-fileIn (AlecTools_path "tools/createBox.ms")
+fileIn (AlecTools_path "tools/create/createBox.ms")
 global CB_saved = #(AlecTools_createUcs, AlecTools_recallSettings "Create" (AlecTools_CreateSettings()), deepCopy AlecCreateBox_segs)
 
 python.Execute @"
@@ -66,7 +66,8 @@ for i = 1 to 3 do for d in #([1, 1, 0], [0, 0, 1], [1, 0, 0], [0.3, -2, 5]) do
 
 AlecTools_createShapes = AlecCreateBox_shapes()
 AlecTools_createShape = AlecTools_createShapes[1]
-CB_check "pivot places: 9 on the base" ((AlecTools_createShape.pivotFracs()).count == 9)
+CB_check "pivot places: 9 on the base and the center" ((AlecTools_createShape.pivotFracs()).count == 10 and findItem (AlecTools_createShape.pivotFracs()) [0.5, 0.5, 0.5] > 0)
+CB_check "pivot places: a Plane has no center" (findItem (AlecTools_createShapes[2].pivotFracs()) [0.5, 0.5, 0.5] == 0)
 AlecTools_createReset()
 
 -- the Box made: parametric, sizes, place, negative directions, pivots
@@ -318,7 +319,7 @@ CB_check "hotkey file: the create tools' shortcuts are read" ((CB_py "cb_hotkeys
 
 -- UCS: kept when the file loads again, A on its plane, 3 points, face, move A
 AlecTools_createUcs = transMatrix [0, 0, 50]
-fileIn (AlecTools_path "tools/createBox.ms")
+fileIn (AlecTools_path "tools/create/createBox.ms")
 AlecTools_createShapes = AlecCreateBox_shapes()
 AlecTools_createShape = AlecTools_createShapes[1]
 CB_check "UCS kept for the next run" (CB_near AlecTools_createUcs.row4 [0, 0, 50])
@@ -394,7 +395,7 @@ CB_check "G again: off" (AlecTools_createOptions.autoGrid == false)
 
 -- the caddy and its keys
 AlecTools_createReset()
-AlecTools_runPython "createBoxCaddy.py"
+AlecTools_runPython "create/createBoxCaddy.py"
 AlecTools_createRunning = true
 CB_check "caddy open" (AlecTools_caddyOpen == "CreateBox")
 CB_py "cb_key(QtCore.Qt.Key_A, 'a')"
@@ -406,11 +407,16 @@ CB_check "Y: axis pick, chip lit" (AlecTools_createSub == #axis and AlecTools_cr
 AlecTools_createRightClick()
 CB_py "cb_key(QtCore.Qt.Key_X, '', QtCore.Qt.AltModifier)"
 CB_check "Alt+X: measure X" (AlecTools_createSub == #measure and AlecTools_createSubAxis == 1)
+CB_check "Alt+X: no align chip lit" ((CB_py "rt.CB_value = cb_caddy().chips['X'].isChecked()") == false)
 AlecTools_createClick [0, 0] [0, 0, 0] true
 AlecTools_createClick [0, 0] [12, 0, 0] true
 CB_check "measured X shown in the caddy" (AlecTools_createTyped[1] == 12 and (CB_py "rt.CB_value = cb_caddy().lines[0].text()") == "12")
 CB_py "cb_key(QtCore.Qt.Key_Tab, '\\t')"
 CB_check "Tab: next box" ((CB_py "rt.CB_value = cb_caddy().current") == 1)
+CB_py "cb_key(QtCore.Qt.Key_D, '', QtCore.Qt.AltModifier)"
+CB_check "Alt+D: next size box" ((CB_py "rt.CB_value = cb_caddy().current") == 2)
+CB_py "cb_key(QtCore.Qt.Key_D, '', QtCore.Qt.AltModifier); cb_key(QtCore.Qt.Key_D, '', QtCore.Qt.AltModifier)"
+CB_check "Alt+D: wraps after Z, then Y, no UCS pick" ((CB_py "rt.CB_value = cb_caddy().current") == 1 and AlecTools_createSub == undefined)
 CB_py "cb_key(QtCore.Qt.Key_2, '2'); cb_key(QtCore.Qt.Key_Plus, '+'); cb_key(QtCore.Qt.Key_3, '3')"
 CB_check "typed 2+3 in Y" (AlecTools_createTyped[2] == 5)
 CB_py "cb_key(QtCore.Qt.Key_Return, '\\r')"
@@ -545,7 +551,7 @@ CB_check "Esc run: no box, caddy closed, tool ended" (objects.count == CB_count 
 
 AlecTools_createShape = AlecTools_createShapes[1]
 AlecTools_createReset()
-AlecTools_runPython "createBoxCaddy.py"
+AlecTools_runPython "create/createBoxCaddy.py"
 AlecTools_createRunning = true
 CB_py "cb_key(QtCore.Qt.Key_M, 'm'); cb_key(QtCore.Qt.Key_Escape, '')"
 CB_check "Esc in a pick: cancel" (AlecTools_caddyOpen == "" and not AlecTools_createRunning and objects.count == CB_count)

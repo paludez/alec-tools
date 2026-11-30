@@ -551,7 +551,7 @@ def accept_group():
 # Max turns its shortcuts off while a text box has the focus, so the macro cannot close a caddy that is being typed in. The keys down when
 # the caddy opens are the macro's shortcut: the same keys pressed again on the caddy cancel it. Opened by a button, there are none.
 # A caddy of SWITCH_MACROS or CREATE_MACROS also knows its own and its group's shortcuts from the hotkey file (known_shortcuts): its own
-# turns it off (toggled_off), another one of the group runs that macro (a caddy of SWITCH_MACROS is accepted first). Any other key,
+# cancels it, another one of the group runs that macro (a caddy of SWITCH_MACROS is accepted first). Any other key,
 # and a plain key of the caddy's OWN_KEYS, is typed as usual
 class ToggleKey(QtCore.QObject):
     def __init__(self, caddy):
@@ -580,7 +580,7 @@ class ToggleKey(QtCore.QObject):
         if event.type() != QtCore.QEvent.KeyPress or event.isAutoRepeat() or self.own_key(event):
             return False
         if self.pressed(event, self.own):
-            self.caddy.toggled_off()
+            self.caddy.cancel()
             return True
         macro = next((m for m, shortcuts in self.others.items() if self.pressed(event, shortcuts)), None)
         if macro is None:
@@ -794,10 +794,6 @@ class Caddy(QtWidgets.QFrame):
 
     def cancel(self):
         self.close()
-
-    # its macro's shortcut pressed on it (ToggleKey)
-    def toggled_off(self):
-        self.cancel()
 
     def clicked_away(self):
         self.cancel()

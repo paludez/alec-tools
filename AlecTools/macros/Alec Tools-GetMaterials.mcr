@@ -6,6 +6,6 @@ iconName:":/Icons/MaterialEditor/GetMaterial_24.png"
 (
 	on execute do
 	(
-		AlecTools_runTool "getMaterials.ms" "AlecGetMaterials_run()"
+		AlecTools_runTool "material/getMaterials.ms" "AlecGetMaterials_run()"
 	)
 )
