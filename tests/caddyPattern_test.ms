@@ -317,6 +317,43 @@ clearSelection()
 CP_realRun "MeasureAngle" AlecMeasureAngle_run CP_onMeasure
 CP_check "MeasureAngle real run: restarted in Faces mode" (CP_mode == "faces")
 
+-- the dimension caddies: create (Reset OK Cancel), edit and Settings (OK Cancel); Esc cancels each, Enter keeps Settings
+fileIn (AlecTools_path "tools/dimension/dimensionSettings.ms")
+fileIn (AlecTools_path "tools/dimension/dimension.ms")
+AlecDimension_kind = #linear
+AlecDimension_section = "DimensionLinear"
+AlecDimension_session = undefined
+python.ExecuteFile (AlecTools_path "tools/dimension/dimensionCaddy.py")
+CP_commonTest "Dimension create" "DimensionLinear"
+CP_escTest "Dimension create" "DimensionLinear" true
+
+global CP_dim = AlecDimension_create "linear" (matrix3 1) #([0, 0, 0], [100, 0, 0]) offset:20.0
+for child in #(true, false) do
+(
+	AlecDimension_editOpen #(CP_dim)
+	python.ExecuteFile (AlecTools_path "tools/dimension/dimensionCaddy.py")
+	CP_check "Dimension edit buttons OK Cancel, help" ((CP_py "cp_buttons()") == "cancel|ok" and (CP_py "cp_help()") == 1)
+	AlecDimension_editSet "textMult" 2.0
+	CP_escTest "Dimension edit" "DimensionLinear" child
+	CP_check "Dimension edit Esc puts it back" ((AlecDimension_data CP_dim).textMult == 1.0 and AlecDimension_session == undefined)
+)
+
+for child in #(true, false) do
+(
+	AlecDimensionSettings_open()
+	python.ExecuteFile (AlecTools_path "tools/dimension/dimensionSettingsCaddy.py")
+	CP_check "Dimension Settings buttons OK Cancel, help" ((CP_py "cp_buttons()") == "cancel|ok" and (CP_py "cp_help()") == 1)
+	AlecDimensionSettings_set "Standard" "endSize" 9.0
+	CP_escTest "Dimension Settings" "DimensionSettings" child
+	CP_check "Dimension Settings Esc drops the changes" (AlecDimensionSettings_styles == undefined and (AlecDimension_styles())["Standard"]["endSize"] == 3.0)
+)
+AlecDimensionSettings_open()
+python.ExecuteFile (AlecTools_path "tools/dimension/dimensionSettingsCaddy.py")
+AlecDimensionSettings_set "Standard" "endSize" 9.0
+CP_py "cp_enter()"
+CP_check "Dimension Settings Enter keeps" (AlecTools_caddyOpen == "" and (AlecDimension_styles())["Standard"]["endSize"] == 9.0)
+delete (for o in objects where AlecDimension_data o != undefined or isProperty o #alecDimStyles collect o)
+
 delete CP_boxes
 AlecTools_closeCaddy()
 CP_check "escapeEnable is still off" (escapeEnable == false)

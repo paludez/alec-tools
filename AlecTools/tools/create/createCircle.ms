@@ -16,6 +16,7 @@ struct AlecCreateCircle_Shape
 	keptSizes = #(),
 	flat = true,
 	hasDiameter = true,
+	signedAxes = [0, 0, 0],
 
 	-- [radius, 0, 0]
 	fn sizeNow = [AlecTools_createRadius AlecTools_createClicked.x, 0, 0],

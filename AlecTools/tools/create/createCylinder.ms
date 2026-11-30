@@ -1,7 +1,9 @@
 -- Create Cylinder: a parametric Cylinder, Sphere or Circle on the shared create tool (lib/shapes.ms: clicks, UCS, picks, pivot,
 -- types, caddy keys).
---   Steps: center A, radius, height (a Cylinder). T diameter mode: A and the second click are the ends of a diameter. Sizes Radius
---   (Diameter) / Height (typed negative: down); Alt+X / Y = 2 clicks, their distance is R (D), Alt+Z the height.
+--   Steps: the base circle, height (a Cylinder). T base mode (lib/shapes.ms): Center (A, the radius), 2P (A and the second click
+--   are the ends of a diameter), 3P (A and 2 more points, in their plane), TTR / TTT (tangent to 2 lines and a radius, or to 3
+--   lines). O: Radius or Diameter in the size box.
+--   Sizes Radius (Diameter) / Height (typed negative: down); Alt+X / Y = 2 clicks, their distance is R (D), Alt+Z the height.
 --   W: the height follows the diameter. Segs Height / Cap / Sides (kept for the session). The Sphere is in createSphere.ms, the
 --   Circle in createCircle.ms.
 --   Pivot places: on the base, the middle height and the top, the center and the 4 points of the circle on the X and Y axes;
@@ -34,6 +36,7 @@ struct AlecCreateCylinder_Shape
 	keptSizes = #(),
 	flat = false,
 	hasDiameter = true,
+	signedAxes = [0, 0, 1],
 
 	-- [radius, height, 0]: typed where typed, else from the mouse and clicks; W: the height is the diameter
 	fn sizeNow =

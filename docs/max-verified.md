@@ -5,6 +5,7 @@ Facts checked in Max 2027. Add only what has been checked, in the section it bel
 ## MAXScript language
 
 - Names ignore case: `local box = Box()` makes `Box()` a call of the undefined local ("Call needs function or class, got: undefined"). `name as string` gives the spelling Max met first in the session, not the one written (`#refraction as string` gave "Refraction"): put `toLower` on a name turned into text that is shown or compared.
+- A struct and a function whose names differ only in case are the same global: the later one replaces the earlier (`struct AlecDimension_Sizes` then `fn AlecDimension_sizes` gave "AlecDimension_Sizes wanted 2, got 0", 2026-11-30).
 - `where`, `at` and `by` are keywords (no variables of those names). `convert` and `container` are read-only system names: a local `fn convert` stops with "Cannot assign to read-only variable". `sign` is not a function.
 - `off` and `by` are keywords too (`fn f til off` stops with "expected ="). A `fn` needs a name: `global f = fn = (...)` is a syntax error. A one-line `case` with an inline `default:` used as the value of a label of another `case` stops with "at keyword parameter, expected <factor>" at the outer `default:`; use `if ... else if` or a small function.
 - `someFn().count` is a syntax error ("at ., expected <factor>"); write `(someFn()).count`.
@@ -16,6 +17,7 @@ Facts checked in Max 2027. Add only what has been checked, in the section it bel
 - lib/*.ms load in name order after a purge: a function in a lib file that calls a struct defined in a later lib file (`AlecTools_Overlay()`) failed with "Call needs function or class, got: undefined" although the struct existed afterwards; `lib/shapes.ms` is named to load after `overlay.ms`, `nodes.ms` and `settings.ms` (2026-11-28).
 - A `for ... collect` that uses a function parameter, written inside a nested `( )` block with its own `local`, stopped with "Bad free thunk local member index when accessing local: s"; the same collect in a small function of its own worked (2026-11-29).
 - `theHold.getUndoNames()` is empty in an MCP call (undo is off there), so undo steps cannot be checked through MCP.
+- `move` and `value` are read-only names for a function (`value` as a parameter is fine); a parameter or function called `move` stops with "Cannot assign to read-only variable: move". A parameter called `name` shadows the class, so `name as name` fails (2026-11-30).
 
 ## Macros
 
@@ -44,12 +46,51 @@ Facts checked in Max 2027. Add only what has been checked, in the section it bel
 - A Python method named `move` on a QWidget subclass hides `QWidget.move(x, y)`: the shared caddy placement then stops with "takes 2 positional arguments but 3 were given".
 - `(python.import "AlecTools_caddy").show_pick_tag text` calls the Python function with a MAXScript string, quotes included, once lib/ is on `sys.path`. A pymxs list reaches a MAXScript function as an array.
 - `getMAXWindowPos()` is in physical pixels, Qt's geometry in logical ones (equal at scale 1.0).
+- A Python float reaches MAXScript as a Double, written `1.0d0` by `as string`: turn it into a Float before writing it to text such as JSON (2026-11-30).
 
 ## Splines
 
 - `Rectangle` (`width` along X, `length` along Y, `cornerRadius`, `steps`) and `Circle` (`radius`, `steps`) made by a script are pivoted at their center, with `steps` 6 and not renderable; setting `pivot` keeps the class (2026-11-29).
 - `cornerRadius` is not limited: more than half the shorter side crosses the outline over itself and grows it (radius 15 on 40 x 20 is 26.5 high); a negative one draws as 0. `steps` takes -1 and 150. A negative or zero `width` / `radius` gives a degenerate shape.
 - `numKnots` on a `Rectangle` raises "Spline operation on non-spline"; read a copy after `convertToSplineShape`.
+- `getKnotPoint` / `getInVec` / `getOutVec` on a SplineShape node inside `in coordsys world` give world points (a node moved 5 up gave z 5). `addKnot s 1 #corner #line p` makes the segment from that knot a `#line` segment (`getSegmentType`), straight up to a `#smooth` knot after it (2026-11-30, `tests/createCylinder_test.ms`).
+
+## Text shapes
+
+Checked 2026-11-30.
+
+- `text` (`classOf` is `text`): `text`, `font`, `size` (default 100), `kerning`, `leading`, `italic`, `underline`, `alignment`, `steps` (default 6). It has no width scale (scale the verts along X).
+- Made by a script it lies in world XY, `pos` on the baseline of the first line, the line centered on it in X. `size` is the line height, not the cap height (Arial: "H" is 0.641 of it).
+- A line break is CR (`bit.intAsChar 13`), also in CRLF; LF alone draws a box. Lines are `size + leading` apart. `alignment`: 1 left (default), 2 center, 3 right.
+- An unknown font leaves `font` reading what it was; "Arial Narrow" and "Bahnschrift" (a variable font), both installed, also read back "Arial" and draw Arial. "Arial Bold", "Arial Italic", "Calibri Bold", "Segoe UI Semibold" work as names. Compare `font` after setting it.
+- `convertToPoly` of a text gives filled faces facing +Z, one face per glyph outline, holes included (checked against the even-odd area of the splines: digits, punctuation, Ø ⌀ ° ± ² and letters in Arial, Arial Bold, Calibri, Verdana, Tahoma, Times New Roman, Consolas, Segoe UI). Such a face keeps its holes when copied with `polyop.createPolygon` from `polyop.getFaceVerts` or with `polyop.attach`.
+
+### TextPlus
+
+- `TextPlus` is a GeometryClass: `size` (as `text`), `hscale` / `vscale` (percent), `tracking` (kerning), `leading`, `extrudeamount`, `capType`. `alignment`: 0 left, 1 center (default), 2 right. LF breaks a line (CR alone does not).
+- `SetPlaintextString` keeps the current font; `SetFont` before or after it does not change that text. Set the font with `SetCharacter i code font 1 0` per character (1-based) or by editing the font name in `GetRTFString` and `SetRTFString`. `SetFont` after `ResetString()` and before `AppendString` appends with style 4, a wider (bold) text. Arial Narrow and Bahnschrift work this way.
+- Made by a script: `size` 25, `alignment` 1; the first line's baseline is at y 0, centered on x 0, the next lines go down by `size + leading` (2026-11-30).
+- `SetPlaintextString` takes the font of the last `SetCharacter` call (also of an earlier TextPlus), so set the font of every character after it. `SetCharacter` on the LF of a text raised nothing. `GetRTFString` and `GetPlaintextString` want one argument.
+- Flat (`extrudeamount` 0) it is a closed shell 0.001 thick: `convertToPoly` gives one polygon per glyph on top (holes included), one at the bottom, and side quads. Deleting all but the faces facing +Z leaves the flat letters at z 0.001. With `extrudeamount` it is a closed solid. `capType` 3 removes both caps.
+- Top face areas matched the `text` shape within 3 % (same characters as above) in Arial, Arial Narrow, Calibri, Verdana, Tahoma, Times New Roman, Consolas, Segoe UI. Bahnschrift gives no cap for some glyphs (3, c, G, M, ²).
+- Fewer triangles than `text` in Arial ("HHHH": 176 with both caps, 1152 for `text`); create + `convertToPoly` of a 15 character string ~17 ms, `text` ~10 ms.
+
+## Building a poly
+
+- An empty Editable Poly: `convertToPoly (mesh vertices:#() faces:#())` (`Editable_Poly()` is "Not creatable"). `polyop.createVert` / `createPolygon` inside `in coordsys local` work in the node's own space; a polygon counterclockwise seen from +Z faces +Z; a concave one is fine. 600 quads take ~35 ms.
+- `polyop.deleteVerts node #{1..n}` empties a poly and keeps its custom attribute (with n = 0 the range raises "vertex index out of range"). `node.mesh = m` raises "Mesh operation on non-mesh" on an Editable Poly.
+- `polyop.attach target source` deletes the source node and keeps its triangulation (world space).
+- With a Shell modifier the node is an `Editable_mesh` (`polyop` fails on it); `convertToPoly` collapses it to a closed Editable Poly, `collapseStack` to an Editable Mesh. Both keep the custom attribute. `polyop.extrudeFaces` leaves the back open.
+- One `undo on` block holding an attribute change, a rebuild, Shell and `convertToPoly` is undone and redone whole by `max undo` / `max redo`.
+
+## Custom attributes, save and merge
+
+Checked 2026-11-30.
+
+- `custAttributes.add node def` puts the attribute on the base object (`custAttributes.count` counts there by default). `copy` gives the clone its own values, `instance` shares them. Replacing `node.baseObject` loses it.
+- With `baseObject:false` it sits on the node and survives a base object swap, but `copy` loses it.
+- Values survive save and load (`#point3Tab`, a 47000 character `#string`). A definition with the same `attribID`, a higher `version` and a new parameter, defined before loading, gives old instances the new parameter at its default.
+- `callbacks.addScript #filePostMerge` fires once per `mergeMaxFile`, after the merged nodes are in (`getLastMergedNodes()` gives them; `callbacks.notificationParam()` was 0); nodes can be deleted inside it. Merged nodes keep their layer and frozen state.
 
 ## Viewport tools and picks
 
@@ -64,6 +105,7 @@ Facts checked in Max 2027. Add only what has been checked, in the section it bel
 - `gw.wTransPoint p` gives the pixel a `tool`'s `viewPoint` uses (Y from the top, within 1 pixel); `gw.hTransPoint p` counts Y from the bottom of the viewport (y = height - mouse y), and is what `gw.hMarker` / `gw.hText` take. Comparing a projected point with the mouse needs `wTransPoint` (2026-11-28, Create pivot pick).
 - `viewport.getViewportFromScreenCoord [x, y]` (screen pixels) gives `#(panel, viewport index, id, hwnd, point inside the viewport, undefined)` for a point on a viewport; with `viewport.activeViewport` and `getViewSize()` it gives the active viewport's screen rectangle (`AlecTools_activeViewRect`).
 - `completeRedraw()` is needed after a script assigns a material to objects, or the viewport shows it only after the next click.
+- `(inverse (viewport.getTM())).row3` points toward the viewer (Top: +Z, Front: -Y), `row1` is the view's right (2026-11-30).
 
 ## Nodes, bounds and rays
 
@@ -109,6 +151,10 @@ Facts checked in Max 2027. Add only what has been checked, in the section it bel
 - `VRayBlendMtl baseMtl:x coatMtl_0:y blend_0:c` leaves `coatMtl_0` / `blend_0` at their defaults: use the `coatMtl`, `Blend`, `texmap_blend` arrays.
 - A `Multimaterial()` is made with two default sub-materials named "Material #n" (`materialList[i] = undefined` empties the slots).
 - A map with several outputs (`numIMultipleOutputChannels` > 1: `osl_UberBitmap2b` has 7, `osl_MixColor` has 1) set directly into a slot from a script stays in the slot, but the Slate view shows no link and deleting its node leaves it there. Through `MultiOutputChannelTexmapToTexmap` (`sourceMap`, `outputChannelIndex`) the view links it, makes no extra node, and deleting the map's node empties the slot. A slot set from a script after both nodes exist is linked for a single-output map. Deleting the input's node and reading the slot tells from a script whether the view knows a link.
+
+- OpenPBR emission (V-Ray GPU 7 and Arnold render the same, no exposure control, 2026-11-30): with `base_weight` 0, `specular_weight` 0, `emission_weight` 1, the rendered pixel is `emission_color / 255 * emission_luminance * pi / 1500`, so luminance 1500 / pi (477.46) renders the color's own values. The swatch values go straight into the rendering space (ACEScg with `ColorPipelineMgr.mode` OCIO_Default): no sRGB decoding or primaries conversion.
+- `ColorPipelineMgr.RenderingColorSpace` is "ACEScg" here; `ColorPipelineMgr.ConvertColor [r, g, b, 1] "sRGB" targetColorSpace:cs` converts a 0-1 color (sRGB red gave [0.613, 0.070, 0.021], grey 0.5 gave 0.214); an unknown space name raises an OCIO error (2026-11-30).
+- V-Ray per-object properties (Generate GI...) have no script access found: only `doVRayObjectProperties()` (the dialog), no V-Ray property modifier or renderer method. `node.castShadows = false` is settable (its effect in a render is not checked).
 
 ## Slate Material Editor
 

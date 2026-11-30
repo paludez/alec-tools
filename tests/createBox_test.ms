@@ -9,6 +9,14 @@ global CB_near = fn near a b = distance a b < 0.01
 global CB_py = fn py code = (CB_value = undefined; python.Execute code; CB_value)
 global CB_bounds = fn bounds n m = nodeGetBoundingBox n m
 global CB_screen = fn screen p = (gw.setTransform (matrix3 1); local s = gw.wTransPoint p; [s.x, s.y])
+-- the object the state would make has these world bounds
+global CB_spans = fn spans lo hi =
+(
+	local n = AlecTools_createMake (AlecTools_createBody()) (AlecTools_createSizeNow())
+	local bb = nodeGetBoundingBox n (matrix3 1)
+	delete n
+	distance bb[1] lo < 0.01 and distance bb[2] hi < 0.01
+)
 
 fileIn (AlecTools_path "tools/create/createBox.ms")
 global CB_saved = #(AlecTools_createUcs, AlecTools_recallSettings "Create" (AlecTools_CreateSettings()), deepCopy AlecCreateBox_segs)
@@ -66,7 +74,7 @@ for i = 1 to 3 do for d in #([1, 1, 0], [0, 0, 1], [1, 0, 0], [0.3, -2, 5]) do
 
 AlecTools_createShapes = AlecCreateBox_shapes()
 AlecTools_createShape = AlecTools_createShapes[1]
-CB_check "pivot places: 9 on the base and the center" ((AlecTools_createShape.pivotFracs()).count == 10 and findItem (AlecTools_createShape.pivotFracs()) [0.5, 0.5, 0.5] > 0)
+CB_check "pivot places: 9 on each of 3 levels" ((AlecTools_createShape.pivotFracs()).count == 27 and findItem (AlecTools_createShape.pivotFracs()) [0.5, 0.5, 0.5] > 0)
 CB_check "pivot places: a Plane has no center" (findItem (AlecTools_createShapes[2].pivotFracs()) [0.5, 0.5, 0.5] == 0)
 AlecTools_createReset()
 
@@ -227,10 +235,10 @@ AlecTools_createClick [0, 0] [40, 30, 0] true
 AlecTools_createClick [0, 0] [40, 30, 25] true
 AlecTools_createSetPivot 3
 CB_check "V: pivot pick, snaps off" (AlecTools_createSub == #pivot and snapMode.active == false)
-AlecTools_createTrack (CB_screen [21, 2, 0]) [21, 2, 0] true
+AlecTools_createTrack (CB_screen [20, 0, 0]) [20, 0, 0] true
 CB_check "V: edge middle under the mouse" (AlecTools_createHoverPivot == [0.5, 0, 0])
-AlecTools_createClick (CB_screen [38, 29, 0]) [38, 29, 0] true
-CB_check "V: corner picked, snaps back" (AlecTools_createPivot == [1, 1, 0] and AlecTools_createSub == undefined and snapMode.active == true)
+AlecTools_createClick (CB_screen [40, 30, 0]) [40, 30, 0] true
+CB_check "V: far corner picked: the origin there, snaps back" (AlecTools_createPivot == [0, 0, 0] and CB_near AlecTools_createFrame.row4 [40, 30, 0] and AlecTools_createSub == undefined and snapMode.active == true)
 AlecTools_createEnter()
 CB_made = selection[1]
 CB_check "picked pivot on the box made" (CB_made != undefined and CB_near CB_made.pos [40, 30, 0])
@@ -392,6 +400,62 @@ CB_check "G after A: refused" (AlecTools_createOptions.autoGrid == true)
 AlecTools_createReset()
 AlecTools_createToggleAutoGrid()
 CB_check "G again: off" (AlecTools_createOptions.autoGrid == false)
+
+-- a picked pivot is the origin: A moves to it, the object stays and sizes grow from the new A
+AlecTools_createReset()
+AlecTools_createRunning = true
+AlecTools_createClick [0, 0] [0, 0, 0] true
+AlecTools_createTrack [0, 0] [40, 30, 0] true
+AlecTools_createSetPivot 1
+CB_check "picked while drawing the base: A moves, the base stays" (CB_near AlecTools_createFrame.row4 [20, 15, 0] and CB_near (AlecTools_createBody()).row4 [0, 0, 0] and CB_near (AlecTools_createSizeNow()) [40, 30, 0])
+AlecTools_createReset()
+AlecTools_createRunning = true
+AlecTools_createClick [0, 0] [0, 0, 0] true
+AlecTools_createAnchor [0.5, 0, 0]
+AlecTools_createClick [0, 0] [20, 10, 0] true
+CB_check "edge middle before the base: X grows both ways" (CB_near (AlecTools_createSizeNow()) [40, 10, 0] and CB_near AlecTools_createFrame.row4 [0, 0, 0])
+AlecTools_createTrack [0, 0] [20, 10, 6] true
+CB_check "edge middle: box around A in X" (CB_spans [-20, 0, 0] [20, 10, 6])
+AlecTools_createReset()
+AlecTools_createRunning = true
+AlecTools_createClick [0, 0] [0, 0, 0] true
+AlecTools_createClick [0, 0] [40, 30, 0] true
+AlecTools_createClick [0, 0] [40, 30, 10] true
+AlecTools_createAnchor [1, 0.5, 1]
+CB_check "picked on the defined box: it stays, A moves" (CB_spans [0, 0, 0] [40, 30, 10] and CB_near AlecTools_createFrame.row4 [40, 15, 10] and AlecTools_createPivot == [0, 0.5, 0])
+AlecTools_createType 1 20
+CB_check "typed X grows from the new origin" (CB_spans [20, 0, 0] [40, 30, 10])
+AlecTools_createType 3 5
+CB_check "top picked: a typed height grows from it into the box" (CB_spans [20, 0, 5] [40, 30, 10])
+AlecTools_createReset()
+AlecTools_createRunning = true
+AlecTools_createType 3 20
+AlecTools_createClick [0, 0] [0, 0, 0] true
+AlecTools_createClick [0, 0] [40, 30, 0] true
+AlecTools_createAnchor [0, 0, 1]
+CB_check "top picked with a typed height: the box stays" (CB_spans [0, 0, 0] [40, 30, 20] and AlecTools_createTyped[3] == 20)
+AlecTools_createType 3 undefined
+AlecTools_createReset()
+AlecTools_createRunning = true
+AlecTools_createClick [0, 0] [0, 0, 0] true
+AlecTools_createClick [0, 0] [40, 30, 0] true
+AlecTools_createClick [0, 0] [40, 30, 10] true
+AlecTools_createAnchor [0, 0, 0.5]
+AlecTools_createType 3 20
+CB_check "middle height: Z grows both ways" (CB_spans [0, 0, -5] [40, 30, 15])
+AlecTools_createSetPivot 1
+CB_check "B: the box stays, A at the base middle" (CB_spans [0, 0, -5] [40, 30, 15] and CB_near AlecTools_createFrame.row4 [20, 15, -5])
+AlecTools_createToggleCenter()
+CB_check "T drops the picked origin" (not AlecTools_createByPivot)
+AlecTools_createToggleCenter()
+AlecTools_createReset()
+AlecTools_createRunning = true
+AlecTools_createClick [0, 0] [0, 0, 0] true
+AlecTools_createAnchor [0, 0, 0.5]
+AlecTools_createClick [0, 0] [40, 30, 0] true
+AlecTools_createTrack [0, 0] [40, 30, 6] true
+CB_check "middle height before the base: the mouse gives half" (CB_spans [0, 0, -6] [40, 30, 6])
+AlecTools_createCancel()
 
 -- the caddy and its keys
 AlecTools_createReset()

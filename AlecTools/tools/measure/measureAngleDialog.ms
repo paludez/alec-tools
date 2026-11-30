@@ -19,7 +19,7 @@ fn AlecMeasureAngle_surfaceCorner a b =
 		local footA = p0 + d * ((dot (a[1] - p0) d) / dd)
 		local footB = p0 + d * ((dot (b[1] - p0) d) / dd)
 		if distance a[1] footA < 0.0001 or distance b[1] footB < 0.0001 then undefined
-		else #(footA, footB, AlecMeasureAngle_between (a[1] - footA) (b[1] - footB))
+		else #(footA, footB, AlecTools_angleBetween (a[1] - footA) (b[1] - footB))
 	)
 )
 
@@ -60,108 +60,17 @@ fn AlecMeasureAngle_facesOverlay faces normal =
 	ov
 )
 
--- the object under the mouse with its world mesh and a ray grid on it. The last 2 objects are kept, #(node, mesh, grid) each,
--- most recent first, so moving between the 2 objects of a measure does not snapshot and grid them again
-global AlecMeasureAngle_pickCache = #()
-global AlecMeasureAngle_pickMesh = undefined
-global AlecMeasureAngle_pickGrid = undefined
-
-fn AlecMeasureAngle_freeEntry e =
-(
-	e[3].free()
-	delete e[2]
-)
-
-fn AlecMeasureAngle_freePick =
-(
-	for e in AlecMeasureAngle_pickCache do AlecMeasureAngle_freeEntry e
-	AlecMeasureAngle_pickCache = #()
-	AlecMeasureAngle_pickMesh = undefined
-	AlecMeasureAngle_pickGrid = undefined
-)
-
-fn AlecMeasureAngle_usePick node =
-(
-	local k = 0
-	for i = 1 to AlecMeasureAngle_pickCache.count where AlecMeasureAngle_pickCache[i][1] == node do k = i
-	local e
-	if k > 0 then
-	(
-		e = AlecMeasureAngle_pickCache[k]
-		deleteItem AlecMeasureAngle_pickCache k
-	)
-	else
-	(
-		local grid = RayMeshGridIntersect()
-		grid.Initialize 10
-		grid.addNode node
-		grid.buildGrid()
-		e = #(node, snapshotAsMesh node, grid)
-		if AlecMeasureAngle_pickCache.count == 2 do
-		(
-			AlecMeasureAngle_freeEntry AlecMeasureAngle_pickCache[2]
-			deleteItem AlecMeasureAngle_pickCache 2
-		)
-	)
-	insertItem e AlecMeasureAngle_pickCache 1
-	AlecMeasureAngle_pickMesh = e[2]
-	AlecMeasureAngle_pickGrid = e[3]
-)
-
--- the face under a screen point as #(hit pos, face index in AlecMeasureAngle_pickMesh), or undefined
-fn AlecMeasureAngle_faceAt screenPoint =
-(
-	local hit = AlecTools_surfaceAt screenPoint
-	if hit == undefined then undefined
-	else
-	(
-		AlecMeasureAngle_usePick hit[1]
-		local r = mapScreenToWorldRay screenPoint
-		if (AlecMeasureAngle_pickGrid.intersectRay r.pos r.dir false) == 0 then undefined
-		else #(hit[2].pos, AlecMeasureAngle_pickGrid.getHitFace (AlecMeasureAngle_pickGrid.getClosestHit()))
-	)
-)
-
--- the edges of a mesh triangle as #(a, b) each, world space; only the real ones (not hidden diagonals) when realOnly
-fn AlecMeasureAngle_triangleEdges m face realOnly:false =
-(
-	local fv = getFace m face
-	local v = #(getVert m fv.x, getVert m fv.y, getVert m fv.z)
-	for i = 1 to 3 where not realOnly or getEdgeVis m face i collect #(v[i], v[(mod i 3) + 1])
-)
-
--- the real edges (not the hidden diagonals) of the whole polygon a mesh triangle is part of, as #(a, b) each, world space;
--- the triangle's 3 edges when none is real. The nearest real edge to the mouse may lie on another triangle of that polygon
-fn AlecMeasureAngle_faceEdges m face =
-(
-	local edges = #()
-	for f in meshop.getPolysUsingFace m #{face} do join edges (AlecMeasureAngle_triangleEdges m f realOnly:true)
-	if edges.count == 0 then AlecMeasureAngle_triangleEdges m face else edges
-)
-
-fn AlecMeasureAngle_segmentDistance p a b =
-(
-	local ab = b - a
-	local t = amax 0.0 (amin 1.0 ((dot (p - a) ab) / (dot ab ab)))
-	distance p (a + ab * t)
-)
-
 -- what is under a screen point for the mode (#edges or #faces): #(item, highlight lines), or undefined;
--- an edge item is #(a, b), the real edge nearest to the mouse; a face item is #(pos, normal)
+-- an edge item is #(a, b), the real edge nearest to the mouse; a face item is #(pos, normal) (lib/pickLines.ms)
 fn AlecMeasureAngle_hoverAt screenPoint mode =
 (
-	local f = AlecMeasureAngle_faceAt screenPoint
+	local f = AlecTools_faceUnder screenPoint
 	if f == undefined then undefined
+	else if mode == #faces then #(#(f[1], f[2]), f[3])
 	else
 	(
-		local edges = AlecMeasureAngle_faceEdges AlecMeasureAngle_pickMesh f[2]
-		if mode == #faces then #(#(f[1], getFaceNormal AlecMeasureAngle_pickMesh f[2]), edges)
-		else
-		(
-			local best = edges[1]
-			for e in edges where (AlecMeasureAngle_segmentDistance f[1] e[1] e[2]) < (AlecMeasureAngle_segmentDistance f[1] best[1] best[2]) do best = e
-			#(best, #(best))
-		)
+		local best = AlecTools_nearestEdge f[3] f[1]
+		#(best, #(best))
 	)
 )
 
@@ -180,7 +89,7 @@ fn AlecMeasureAngle_pickOverlay =
 	(
 		local points = #()
 		for e in items do join points e
-		AlecMeasureAngle_linesOverlay (if normal != undefined and points.count > 0 then AlecMeasureAngle_project points normal else points)
+		AlecMeasureAngle_linesOverlay (if normal != undefined and points.count > 0 then AlecTools_projectToPlane points normal else points)
 	)
 	if AlecMeasureAngle_hover != undefined do join ov.lines AlecMeasureAngle_hover[2]
 	ov
@@ -248,7 +157,7 @@ tool AlecMeasureAngle_pickTool
 	on stop do
 	(
 		AlecMeasureAngle_overlay = undefined
-		AlecMeasureAngle_freePick()
+		AlecTools_freePick()
 		AlecTools_endOverlayTool()
 		AlecMeasureAngle_ended()
 	)
@@ -273,7 +182,7 @@ tool AlecMeasureAngle_planeTool
 		(
 			local points = for p in AlecMeasureAngle_planePoints collect p
 			if points.count > 0 do append points worldPoint
-			if points.count >= 2 do ov.lines = for i = 1 to points.count collect #(points[i], points[(mod i points.count) + 1])
+			if points.count >= 2 do AlecTools_addPolygon ov points
 		)
 		AlecMeasureAngle_overlay = ov
 		redrawViews()
@@ -316,7 +225,7 @@ tool AlecMeasureAngle_planeTool
 	on stop do
 	(
 		AlecMeasureAngle_overlay = undefined
-		AlecMeasureAngle_freePick()
+		AlecTools_freePick()
 		AlecTools_endOverlayTool()
 		AlecTools_caddyStopAsked = false
 	)
@@ -346,17 +255,12 @@ fn AlecMeasureAngle_runPick mode normal label flat =
 	startTool AlecMeasureAngle_pickTool prompt:(AlecMeasureAngle_pickPrompt())
 )
 
--- stops whatever measurement is running (the caddy's options changed, or it closes) by switching to the Select command, which ends a
--- running tool from outside (stopTool did not end it); inside a tool's own click (AlecTools_caddyClick) the tool returns #stop instead
+-- stops whatever measurement is running (the caddy's options changed, or it closes)
 fn AlecMeasureAngle_stop =
 (
-	if AlecTools_inCaddyClick then AlecTools_caddyStopAsked = true
-	else
-	(
-		AlecMeasureAngle_stopping = true
-		max select
-		AlecMeasureAngle_stopping = false
-	)
+	AlecMeasureAngle_stopping = true
+	AlecTools_stopTool()
+	AlecMeasureAngle_stopping = false
 )
 
 -- the caddy closed: the measurement stops for good

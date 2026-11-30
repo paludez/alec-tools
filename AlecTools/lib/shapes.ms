@@ -7,26 +7,32 @@
 --   Typed sizes hold and can be changed at any step (typed negative: the minus side); Alt+X / Y / Z = 2 clicks, their distance.
 --   E: the next type, at any step (the last one of each tool is kept until Alec Tools reloads). W: the even toggle, H: half (a sphere).
 --   A height step skipped by W, by a flat type or by a typed height comes back when it is needed again.
---   T: a round shape's diameter mode (A and the base click are the ends of a diameter; the first size box is then the diameter),
---   a rectangular one's center mode (A is the middle).
+--   T: a round shape's base mode, cycled: Center (A, the radius), 2P (A and the base click are the ends of a diameter), 3P (the
+--   circle through A and 2 more clicks, in their plane), TTR / TTT (tangent to 2 lines with a radius from the mouse or typed, or
+--   to 3 lines; in the UCS plane through the first line; a line is an edge or a straight spline segment near the mouse, else
+--   2 clicks); a rectangular one's center mode (A is the middle).
+--   O: a round shape's first size box is the diameter (D) instead of the radius (R), in every base mode.
 --   A AutoGrid (before the origin): the base on the face under the mouse. Pick points not on a snap lie on the object's plane.
 --   Pivot (from A on): B base center, C center, V pick one of the shape's places; as a fraction of the shape's box (its corners).
+--   A picked pivot is the origin too: A moves to it, the object stays, sizes grow from it.
 --   Defined: right click or Enter = make it and end; N = make it and start the next one (typed sizes clear except the shape's
 --   keptSizes). A left click does nothing. Not with a size of 0.
 --   Right click: leave a sub-mode, before the object is defined cancel. Esc: cancel, also in a sub-mode.
 -- A shape struct has: name (its type), caddy (its .py), baseText (the prompt of the base step), sizeCount (size boxes), shared (how
 --   many of them mean the same in the tool's other types), held (its typed sizes while another type is on), keptSizes, flat (no
 --   height; its pivot center is the base's), hasDiameter (a round shape: its sizeNow gives the radius in x, through
---   AlecTools_createRadius) and
+--   AlecTools_createRadius; it has the base modes and R / D) and
 --   sizeNow() (from the globals clicked, typed, even, half), fromBase p (clicked from a point of the base plane), baseOk s,
 --   sizeOk s (every size above 0), needsHeight(), heightAnchor s (not on a flat shape: the point the height is read above),
 --   corners s (two opposite corners of its box, in the frame), pivotFracs(), segs() (its segments array), measured i d (Alt+axis i
 --   measured d: #(size index, value)), fieldValues s (the caddy's live sizes), overlay ov s f (its drawing), make s (the object,
---   in the frame).
+--   in the frame), signedAxes (1 on the axes whose size has a side: there a picked far end becomes the near one).
 -- Named to load after overlay.ms, nodes.ms and settings.ms: a function here compiled before them called an undefined AlecTools_Overlay.
 
 -- kept for this scene
-struct AlecTools_CreateSettings (autoGrid = false, diameter = false, centered = false)
+struct AlecTools_CreateSettings (autoGrid = false, diameter = false, centered = false, baseMode = #center)
+global AlecTools_createBaseModes = #(#center, #twoP, #threeP, #ttr, #ttt)
+global AlecTools_createLinePixels = 15         -- TTR / TTT: an edge or spline segment this near the mouse is picked
 global AlecTools_createOptions = AlecTools_CreateSettings()
 
 -- kept for the session
@@ -40,10 +46,16 @@ global AlecTools_createShapes = undefined      -- the shapes of the tool running
 global AlecTools_createShape = undefined       -- the shape of the type in use
 global AlecTools_createStep = #corner          -- #corner (no A), #base (A), #height (A, base), #defined
 global AlecTools_createFrame = undefined       -- UCS axes in rows 1-3, A in row4
-global AlecTools_createShift = [0, 0, 0]       -- diameter mode, base step: the shape's center from A, in the frame
+global AlecTools_createShift = [0, 0, 0]       -- 2P, base step: the shape's center from A, in the frame
+global AlecTools_createBasePoints = #()        -- 3P, base step: the points clicked after A (world)
+global AlecTools_createCircle = undefined      -- 3P, TTR, TTT, base step: #(center, radius, normal) for the mouse
+global AlecTools_createLines = #()             -- TTR / TTT: the lines picked, #(a, b) each (world)
+global AlecTools_createLinePoint = undefined   -- TTR / TTT: the first point of a line of 2 clicks
+global AlecTools_createHoverLine = undefined   -- TTR / TTT: the edge or spline segment under the mouse
 global AlecTools_createClicked = [0, 0, 0]     -- from the mouse and clicks: x, y on the base, z the height
 global AlecTools_createTyped = #()             -- typed sizes, one per size box, undefined = mouse
 global AlecTools_createPivot = [0.5, 0.5, 0]   -- pivot as a fraction of the shape's box
+global AlecTools_createByPivot = false         -- the pivot was picked: it is the origin too
 global AlecTools_createEven = false            -- W
 global AlecTools_createHalf = false            -- H
 
@@ -112,8 +124,24 @@ fn AlecTools_createSigned typed live = if typed == undefined then live else if t
 
 fn AlecTools_createSizeNow = AlecTools_createShape.sizeNow()
 
--- diameter mode on a shape that has it
+-- the first size box is the diameter (O), on a shape that has it
 fn AlecTools_createByDiameter = AlecTools_createShape.hasDiameter and AlecTools_createOptions.diameter
+
+-- the base mode: #center, #twoP, #threeP on a round shape, else #center
+fn AlecTools_createBaseMode = if AlecTools_createShape.hasDiameter then AlecTools_createOptions.baseMode else #center
+
+-- 2P clicking: not from a picked origin (that one gives the diameter from the side)
+fn AlecTools_createByTwoP = AlecTools_createBaseMode() == #twoP and not AlecTools_createByPivot
+
+fn AlecTools_createByThreeP = AlecTools_createBaseMode() == #threeP
+
+-- TTR or TTT: the base from lines
+fn AlecTools_createByTangent = findItem #(#ttr, #ttt) (AlecTools_createBaseMode()) > 0
+
+fn AlecTools_createLinesNeeded = if AlecTools_createBaseMode() == #ttt then 3 else 2
+
+-- the base step's circle comes from the mouse alone (3P, TTR, TTT)
+fn AlecTools_createByCircle = AlecTools_createByThreeP() or AlecTools_createByTangent()
 
 -- a round shape's radius: the first size box typed (a diameter in diameter mode), else live
 fn AlecTools_createRadius live =
@@ -125,20 +153,11 @@ fn AlecTools_createRadius live =
 -- what the first size box of a round shape shows for radius r
 fn AlecTools_createRadiusShown r = if AlecTools_createByDiameter() then 2 * r else r
 
--- the frame the shape is drawn and made in: the frame moved to the center while a diameter is being clicked
-fn AlecTools_createBody = AlecTools_createFrameOf (AlecTools_createAxesOf AlecTools_createFrame) (AlecTools_createShift * AlecTools_createFrame)
-
--- the diameter clicked so far becomes the frame: A at the center
-fn AlecTools_createSettle =
-(
-	AlecTools_createFrame = AlecTools_createBody()
-	AlecTools_createShift = [0, 0, 0]
-)
-
--- the origin set by a pick: A when it is not set yet (on the UCS's axes), else A moved there
+-- the origin set by a pick: A when it is not set yet (on the UCS's axes), else A moved there. TTR / TTT start from lines, not A
 fn AlecTools_createSetOrigin p =
 (
-	if AlecTools_createStep == #corner then
+	if AlecTools_createStep == #corner and AlecTools_createByTangent() then AlecTools_hint "TTR / TTT: click the lines"
+	else if AlecTools_createStep == #corner then
 	(
 		AlecTools_createFrame = AlecTools_createFrameOf (AlecTools_createAxesOf AlecTools_createUcs) p
 		AlecTools_createClicked = [0, 0, 0]
@@ -159,6 +178,71 @@ fn AlecTools_createPivotAt frac s =
 (
 	local c = AlecTools_createShape.corners s
 	c[1] + frac * (c[2] - c[1])
+)
+
+-- the frame the shape is drawn and made in: moved so a picked pivot is on A, else to the center while a diameter is being clicked;
+-- while 3P points are clicked, on their circle (the axes turned onto its plane)
+fn AlecTools_createBody =
+(
+	local c = AlecTools_createCircle
+	if c != undefined then AlecTools_createFrameOf (AlecTools_createWithAxis (AlecTools_createAxesOf AlecTools_createFrame) 3 c[3]) c[1]
+	else
+	(
+		local shift = AlecTools_createShift
+		if AlecTools_createByPivot do shift = -(AlecTools_createPivotAt AlecTools_createPivot (AlecTools_createSizeNow()))
+		AlecTools_createFrameOf (AlecTools_createAxesOf AlecTools_createFrame) (shift * AlecTools_createFrame)
+	)
+)
+
+-- no 2P, 3P, TTR or TTT base left half clicked
+fn AlecTools_createClearBase =
+(
+	AlecTools_createShift = [0, 0, 0]
+	AlecTools_createBasePoints = #()
+	AlecTools_createCircle = undefined
+	AlecTools_createLines = #()
+	AlecTools_createLinePoint = undefined
+	AlecTools_createHoverLine = undefined
+)
+
+-- the diameter or the 3P circle clicked so far becomes the frame: A at the center (a picked origin stays)
+fn AlecTools_createSettle = if not AlecTools_createByPivot do
+(
+	AlecTools_createFrame = AlecTools_createBody()
+	AlecTools_createClearBase()
+)
+
+-- 3P, base step: the circle through A, the points clicked and p, its normal on the side of the frame's Z; with only A, the
+-- circle whose diameter is A p, in the frame's plane
+fn AlecTools_createThreePCircle p =
+(
+	local a = AlecTools_createFrame.row4
+	local pts = #(a) + AlecTools_createBasePoints + #(p)
+	local z = AlecTools_createFrame.row3
+	if pts.count == 2 then (if distance a p < AlecTools_tiny then undefined else #((a + p) / 2, (distance a p) / 2, z))
+	else
+	(
+		local c = AlecTools_circle3P pts[1] pts[2] pts[3]
+		if c != undefined and dot c[3] z < 0 do c[3] = -c[3]
+		c
+	)
+)
+
+-- TTR / TTT, base step: the circle tangent to the lines picked (seen in the frame's plane) chosen by p; TTR with a typed radius
+fn AlecTools_createTangentCircle p =
+(
+	local f = AlecTools_createFrame
+	local inv = inverse f
+	local eqs = #()
+	for l in AlecTools_createLines do append eqs (AlecTools_lineEq (l[1] * inv) (l[2] * inv))
+	if findItem eqs undefined > 0 then undefined
+	else
+	(
+		local m = p * inv
+		local c = if eqs.count == 3 then AlecTools_circleTanThree eqs[1] eqs[2] eqs[3] m
+			else AlecTools_circleTanTwo eqs[1] eqs[2] m (if AlecTools_createTyped[1] == undefined then undefined else AlecTools_createRadius 0)
+		if c == undefined then undefined else #(c[1] * f, c[2], f.row3)
+	)
 )
 
 -- 1 base center, 2 center, 3 other
@@ -289,6 +373,20 @@ fn AlecTools_createPickOverlay ov =
 	if found != undefined do AlecTools_addFoundPoint ov found
 )
 
+-- TTR / TTT: the lines picked, the one under the mouse, a line of 2 clicks being clicked
+fn AlecTools_createLinesOverlay ov =
+(
+	for l in AlecTools_createLines do append ov.lines #(l[1], l[2], AlecTools_drawColor)
+	if AlecTools_createHoverLine != undefined do append ov.lines #(AlecTools_createHoverLine[1], AlecTools_createHoverLine[2], white)
+	local a = AlecTools_createLinePoint
+	local m = AlecTools_createMouse
+	if a != undefined do
+	(
+		append ov.points #(a, AlecTools_drawColor)
+		if m != undefined do append ov.lines #(a, AlecTools_createPickAt m[1] m[2] m[3], yellow)
+	)
+)
+
 fn AlecTools_createBuildOverlay =
 (
 	local ov = AlecTools_Overlay()
@@ -297,7 +395,10 @@ fn AlecTools_createBuildOverlay =
 		local s = AlecTools_createSizeNow()
 		AlecTools_createShape.overlay ov s (AlecTools_createBody())
 		AlecTools_createPivotOverlay ov s
+		if AlecTools_createStep == #base and AlecTools_createByThreeP() do
+			for p in #(AlecTools_createFrame.row4) + AlecTools_createBasePoints do append ov.points #(p, AlecTools_drawColor)
 	)
+	if AlecTools_createByTangent() do AlecTools_createLinesOverlay ov
 	if AlecTools_createSubPoints.count > 0 do AlecTools_createPickOverlay ov
 	if AlecTools_createSub == #moveA and AlecTools_createHoverFrame != undefined do
 		append ov.lines #(AlecTools_createFrame.row4, AlecTools_createHoverFrame.row4, white)
@@ -329,8 +430,18 @@ fn AlecTools_createStepPrompt =
 	local pivot = if AlecTools_createShape.flat then "C / V = pivot" else "B / C / V = pivot"
 	case AlecTools_createStep of
 	(
-		#corner: head + "click the origin | AutoGrid " + (if AlecTools_createOptions.autoGrid then "on" else "off") + " | right click = cancel"
-		#base: head + (if AlecTools_createByDiameter() then "click the other end of the diameter" else AlecTools_createShape.baseText) + ", or Enter | " + pivot + " | right click = cancel"
+		#corner: if AlecTools_createByTangent() then head + (toUpper (AlecTools_createBaseMode() as string)) + ", " + \
+				(if AlecTools_createLinePoint != undefined then "click the line's second point | right click = drop its first point"
+				else "click line " + (AlecTools_createLines.count + 1) as string + " of " + (AlecTools_createLinesNeeded()) as string + \
+					": an edge or straight spline segment (white), or 2 points | right click = cancel")
+			else head + "click the origin | AutoGrid " + (if AlecTools_createOptions.autoGrid then "on" else "off") + " | right click = cancel"
+		#base: (
+			local text = if AlecTools_createBaseMode() == #ttr then "TTR, move to the circle you want (R from the mouse, or typed), click"
+				else if AlecTools_createBaseMode() == #ttt then "TTT, move into the circle you want, click"
+				else if AlecTools_createByThreeP() then "3P, click point " + (AlecTools_createBasePoints.count + 2) as string + " of 3"
+				else if AlecTools_createByTwoP() then "click the other end of the diameter" else AlecTools_createShape.baseText
+			head + text + ", or Enter | " + pivot + " | right click = cancel"
+		)
 		#height: head + "click the height, or Enter | " + pivot + " | right click = cancel"
 		default: head + "edit, then right click or Enter = make it | N = make it and start a new one | Esc = cancel"
 	)
@@ -378,10 +489,11 @@ fn AlecTools_createReset =
 (
 	AlecTools_createStep = #corner
 	AlecTools_createFrame = undefined
-	AlecTools_createShift = [0, 0, 0]
+	AlecTools_createClearBase()
 	AlecTools_createClicked = [0, 0, 0]
 	AlecTools_createTyped = for i = 1 to AlecTools_createShape.sizeCount collect undefined
 	AlecTools_createPivot = [0.5, 0.5, 0]
+	AlecTools_createByPivot = false
 	AlecTools_createEven = false
 	AlecTools_createHalf = false
 	AlecTools_createSub = undefined
@@ -415,7 +527,7 @@ fn AlecTools_createNextObject =
 (
 	AlecTools_createStep = #corner
 	AlecTools_createFrame = undefined
-	AlecTools_createShift = [0, 0, 0]
+	AlecTools_createClearBase()
 	AlecTools_createClicked = [0, 0, 0]
 	local caddy = python.import "AlecTools_caddy"
 	local kept = AlecTools_createShape.keptSizes
@@ -452,7 +564,10 @@ fn AlecTools_createAdvance =
 	local s = AlecTools_createSizeNow()
 	case AlecTools_createStep of
 	(
-		#base: if not (AlecTools_createShape.baseOk s) then AlecTools_hint "The base has no size yet" else (
+		#base: if AlecTools_createByThreeP() and AlecTools_createBasePoints.count == 0 then AlecTools_hint "3P: click 3 points"
+			else if AlecTools_createByThreeP() and AlecTools_createCircle == undefined then AlecTools_hint "The 3 points are on one line"
+			else if AlecTools_createByTangent() and AlecTools_createCircle == undefined then AlecTools_hint "No circle touches the lines there"
+			else if not (AlecTools_createShape.baseOk s) then AlecTools_hint "The base has no size yet" else (
 			AlecTools_createSettle()
 			AlecTools_createStep = if AlecTools_createShape.needsHeight() then #height else #defined
 		)
@@ -465,11 +580,27 @@ fn AlecTools_createAdvance =
 -- update for the mouse outside a sub-mode
 fn AlecTools_createTrackStep viewPt worldPt snapped = case AlecTools_createStep of
 (
-	#corner: AlecTools_createHoverFrame = AlecTools_createCornerFrame viewPt worldPt snapped AlecTools_createUcs
+	#corner: (
+		AlecTools_createHoverFrame = AlecTools_createCornerFrame viewPt worldPt snapped AlecTools_createUcs
+		AlecTools_createHoverLine = if AlecTools_createByTangent() and AlecTools_createLinePoint == undefined then
+			AlecTools_lineAt viewPt AlecTools_createLinePixels else undefined
+	)
 	#base: (
-		local p = (AlecTools_createPlanePoint AlecTools_createFrame viewPt worldPt snapped) * (inverse AlecTools_createFrame)
+		local w = AlecTools_createPlanePoint AlecTools_createFrame viewPt worldPt snapped
+		local p = w * (inverse AlecTools_createFrame)
 		p.z = 0
-		if AlecTools_createByDiameter() then
+		if AlecTools_createByTangent() then
+		(
+			AlecTools_createCircle = AlecTools_createTangentCircle w
+			AlecTools_createClicked = [(if AlecTools_createCircle == undefined then 0 else AlecTools_createCircle[2]), 0, 0]
+		)
+		else if AlecTools_createByThreeP() then
+		(
+			-- the radius of the circle through the points and the mouse (a snapped point as it is, else on the plane)
+			AlecTools_createCircle = AlecTools_createThreePCircle (AlecTools_createPickAt viewPt worldPt snapped)
+			AlecTools_createClicked = [(if AlecTools_createCircle == undefined then 0 else AlecTools_createCircle[2]), 0, 0]
+		)
+		else if AlecTools_createByTwoP() then
 		(
 			-- the center halfway to the mouse, or a typed radius away toward it
 			AlecTools_createClicked = AlecTools_createShape.fromBase (p / 2)
@@ -484,8 +615,15 @@ fn AlecTools_createTrackStep viewPt worldPt snapped = case AlecTools_createStep 
 		)
 	)
 	#height: (
-		local h = AlecTools_createHeightAt (AlecTools_createBody()) (AlecTools_createSizeNow()) viewPt worldPt snapped
-		if h != undefined do AlecTools_createClicked.z = h
+		local body = AlecTools_createBody()
+		local h = AlecTools_createHeightAt body (AlecTools_createSizeNow()) viewPt worldPt snapped
+		if h != undefined do
+		(
+			-- read from the body, measured from A; from a middle origin it is half of the height
+			h += dot (body.row4 - AlecTools_createFrame.row4) AlecTools_createFrame.row3
+			if AlecTools_createByPivot and AlecTools_createPivot.z == 0.5 do h *= 2
+			AlecTools_createClicked.z = h
+		)
 	)
 	default: ()
 )
@@ -553,22 +691,93 @@ fn AlecTools_createPickPoint p =
 	if AlecTools_createSubPoints.count == needed do AlecTools_createPointsDone()
 )
 
+-- 3P: the second point, not on top of A
+fn AlecTools_createThreePSecond viewPt worldPt snapped =
+(
+	local p = AlecTools_createPickAt viewPt worldPt snapped
+	if distance p AlecTools_createFrame.row4 < AlecTools_tiny then AlecTools_hint "3P: click away from the first point"
+	else append AlecTools_createBasePoints p
+)
+
+-- TTR / TTT: a line picked (the edge or segment under the mouse) or a point of one of 2 clicks; the last one sets the plane (the
+-- UCS's, through the first line) and goes to the base step
+fn AlecTools_createPickLine viewPt worldPt snapped =
+(
+	local p = AlecTools_createPickAt viewPt worldPt snapped
+	local a = AlecTools_createLinePoint
+	if a != undefined then
+	(
+		if distance p a < AlecTools_tiny then AlecTools_hint "Click the line's second point away from its first"
+		else
+		(
+			append AlecTools_createLines #(a, p)
+			AlecTools_createLinePoint = undefined
+		)
+	)
+	else if AlecTools_createHoverLine != undefined then append AlecTools_createLines AlecTools_createHoverLine
+	else AlecTools_createLinePoint = p
+	if AlecTools_createLines.count == AlecTools_createLinesNeeded() do
+	(
+		AlecTools_createFrame = AlecTools_createFrameOf (AlecTools_createAxesOf AlecTools_createUcs) AlecTools_createLines[1][1]
+		AlecTools_createClicked = [0, 0, 0]
+		AlecTools_createHoverLine = undefined
+		AlecTools_createStep = #base
+	)
+)
+
 -- a click outside a sub-mode; none on a defined object
 fn AlecTools_createStepClick viewPt worldPt snapped = case AlecTools_createStep of
 (
-	#corner: (
+	#corner: if AlecTools_createByTangent() then AlecTools_createPickLine viewPt worldPt snapped else (
 		AlecTools_createFrame = AlecTools_createCornerFrame viewPt worldPt snapped AlecTools_createUcs
 		AlecTools_createClicked = [0, 0, 0]
 		AlecTools_createStep = #base
 	)
 	#defined: ()
+	#base: if AlecTools_createByThreeP() and AlecTools_createBasePoints.count == 0 then AlecTools_createThreePSecond viewPt worldPt snapped
+		else AlecTools_createAdvance()
 	default: AlecTools_createAdvance()
+)
+
+-- the pivot picked at fraction frac, now the origin: A moves to it, the object stays. A far end on an axis with a side
+-- becomes the near one, the size turning to the other side
+fn AlecTools_createAnchor frac =
+(
+	-- no object yet when a type changes before the origin
+	local placed = AlecTools_createStep != #corner
+	local s = AlecTools_createSizeNow()
+	local c = AlecTools_createShape.corners s
+	local d = c[2] - c[1]
+	if placed do
+		AlecTools_createFrame = AlecTools_createFrameOf (AlecTools_createAxesOf AlecTools_createFrame) \
+			((AlecTools_createPivotAt frac s) * AlecTools_createBody())
+	local f = frac * 1
+	local clicked = AlecTools_createClicked * 1
+	for i = 1 to 3 where AlecTools_createShape.signedAxes[i] == 1 and f[i] == 1 do
+	(
+		f[i] = 0
+		if placed do
+		(
+			clicked[i] = -d[i]
+			local j = (AlecTools_createShape.measured i 0)[1]
+			local t = AlecTools_createTyped[j]
+			if t != undefined do
+			(
+				AlecTools_createTyped[j] = abs t
+				(python.import "AlecTools_caddy").tell_open "set_size" (j - 1) (abs t)
+			)
+		)
+	)
+	AlecTools_createClicked = clicked
+	AlecTools_createShift = [0, 0, 0]
+	AlecTools_createPivot = f
+	AlecTools_createByPivot = true
 )
 
 -- a click in a sub-mode
 fn AlecTools_createSubClick viewPt worldPt snapped = case AlecTools_createSub of
 (
-	#pivot: if AlecTools_createHoverPivot != undefined do (AlecTools_createPivot = AlecTools_createHoverPivot; AlecTools_createLeaveSub())
+	#pivot: if AlecTools_createHoverPivot != undefined do (AlecTools_createAnchor AlecTools_createHoverPivot; AlecTools_createLeaveSub())
 	#face: (
 		local m = AlecTools_createFaceFrame viewPt
 		if m == undefined then AlecTools_hint "No face there" else (AlecTools_createSetUcs m; AlecTools_createLeaveSub())
@@ -656,7 +865,40 @@ fn AlecTools_createPickThree = AlecTools_createStartSub #three
 fn AlecTools_createPickMid = AlecTools_createStartSub #mid
 fn AlecTools_createPickCross = AlecTools_createStartSub #cross
 
--- T: diameter mode on / off (a round shape); a typed size follows: a radius of 5 becomes a diameter of 10
+-- a round shape's base mode. Before the base is set what was clicked of the old one goes (and a picked origin, for 3P); to or
+-- from TTR / TTT it starts again from the first click
+fn AlecTools_createSetBase mode =
+(
+	if AlecTools_createShape.hasDiameter and not (AlecTools_createBusy()) do
+	(
+		local wasTangent = AlecTools_createByTangent()
+		AlecTools_createOptions.baseMode = mode
+		AlecTools_rememberSettings "Create" AlecTools_createOptions
+		if AlecTools_createStep == #corner or AlecTools_createStep == #base do
+		(
+			AlecTools_createClearBase()
+			if mode == #threeP do AlecTools_createByPivot = false
+			if AlecTools_createStep == #base and (wasTangent or AlecTools_createByTangent()) do
+			(
+				AlecTools_createStep = #corner
+				AlecTools_createFrame = undefined
+				AlecTools_createClicked = [0, 0, 0]
+				AlecTools_createByPivot = false
+			)
+		)
+		AlecTools_createRetrack()
+	)
+)
+
+-- T on a round shape: the next base mode
+fn AlecTools_createNextBase =
+(
+	local modes = AlecTools_createBaseModes
+	local i = findItem modes AlecTools_createOptions.baseMode
+	AlecTools_createSetBase modes[if i >= modes.count then 1 else i + 1]
+)
+
+-- O: the first size box is the diameter, on / off (a round shape); a typed size follows: a radius of 5 becomes a diameter of 10
 fn AlecTools_createToggleDiameter =
 (
 	if AlecTools_createShape.hasDiameter do
@@ -673,9 +915,10 @@ fn AlecTools_createToggleDiameter =
 	)
 )
 
--- T on a shape drawn from corners: the origin is its middle, on / off
+-- T on a shape drawn from corners: the origin is its middle, on / off; a picked origin is dropped
 fn AlecTools_createToggleCenter =
 (
+	AlecTools_createByPivot = false
 	AlecTools_createOptions.centered = not AlecTools_createOptions.centered
 	AlecTools_rememberSettings "Create" AlecTools_createOptions
 	AlecTools_createRetrack()
@@ -719,7 +962,10 @@ fn AlecTools_createSetType typeName =
 		AlecTools_createShape = target
 		putDictValue AlecTools_createLastType AlecTools_createShapes[1].name typeName
 		local p = [AlecTools_createPivot.x, AlecTools_createPivot.y, (if target.flat then 0 else AlecTools_createPivot.z)]
-		AlecTools_createPivot = if p == [0.5, 0.5, 0.5] or findItem (target.pivotFracs()) p > 0 then p else [0.5, 0.5, 0]
+		local has = p == [0.5, 0.5, 0.5] or findItem (target.pivotFracs()) p > 0
+		AlecTools_createPivot = if has then p else [0.5, 0.5, 0]
+		if not has do AlecTools_createByPivot = false
+		if AlecTools_createByPivot do AlecTools_createAnchor p
 		(python.import "AlecTools_caddy").tell_open "let_go"
 		AlecTools_runPython target.caddy
 		AlecTools_createToggled()
@@ -759,10 +1005,12 @@ fn AlecTools_createSetSegs i n =
 fn AlecTools_createSetPivot kind =
 (
 	if AlecTools_createStep == #corner then AlecTools_hint "Pivot: after the origin"
+	else if AlecTools_createStep == #base and AlecTools_createByCircle() then AlecTools_hint "Pivot: after the circle is set"
 	else if kind == 3 then AlecTools_createStartSub #pivot noSnaps:true
 	else if not (AlecTools_createBusy()) do
 	(
-		AlecTools_createPivot = if kind == 1 then [0.5, 0.5, 0] else [0.5, 0.5, 0.5]
+		-- a flat shape's C is the middle of its base
+		AlecTools_createAnchor (if kind == 1 or AlecTools_createShape.flat then [0.5, 0.5, 0] else [0.5, 0.5, 0.5])
 		AlecTools_createRetrack()
 	)
 )
@@ -793,8 +1041,7 @@ fn AlecTools_createResetUcs =
 fn AlecTools_createEnd =
 (
 	AlecTools_createRunning = false
-	if AlecTools_createToolOn and not AlecTools_createInToolClick do
-		if AlecTools_inCaddyClick then AlecTools_caddyStopAsked = true else max select
+	if AlecTools_createToolOn and not AlecTools_createInToolClick do AlecTools_stopTool()
 )
 
 -- the tool
@@ -851,6 +1098,7 @@ fn AlecTools_createRightClick =
 	if caddy.key_down 0x1B then AlecTools_createCancel()
 	else if AlecTools_overCaddy() and (caddy.tell_open "right_click_at") == true then ()
 	else if AlecTools_createSub != undefined then AlecTools_createLeaveSub()
+	else if AlecTools_createLinePoint != undefined then AlecTools_createLinePoint = undefined
 	else if AlecTools_createStep == #defined then AlecTools_createCommit()
 	else AlecTools_createCancel()
 )
@@ -883,6 +1131,7 @@ fn AlecTools_createSession shapes typeName =
 	-- Max's snap marker is hidden while the tool runs: it draws its own
 	AlecTools_withSnaps AlecTools_createLoop ownMark:true
 	-- withSnaps already put the snaps back
+	AlecTools_freePick()
 	AlecTools_createSub = undefined
 	AlecTools_createSnapsWere = undefined
 	AlecTools_createOverlay = undefined

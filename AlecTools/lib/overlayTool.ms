@@ -37,6 +37,10 @@ fn AlecTools_beginOverlayTool drawFn ctrlAction =
 global AlecTools_inCaddyClick = false
 global AlecTools_caddyStopAsked = false
 
+-- ends the running tool from outside by switching to the Select command (stopTool did not end it); inside the tool's own click on
+-- the caddy the tool returns #stop instead
+fn AlecTools_stopTool = if AlecTools_inCaddyClick then AlecTools_caddyStopAsked = true else max select
+
 -- a click of a running tool on the caddy (the tool holds the mouse) clicks the caddy's button there. Gives undefined when the click
 -- was not on the caddy, #stop when that button asked the tool to stop (an option changed, the caddy closed), else #done
 fn AlecTools_caddyClick =

@@ -13,8 +13,10 @@ fn AlecTools_createRectSize =
 	[x, AlecTools_createSigned (if AlecTools_createEven then abs x else t[2]) c.y, 0]
 )
 
--- from the middle the mouse gives half sides
-fn AlecTools_createRectFromBase p = if AlecTools_createOptions.centered then 2 * p else p
+-- from a middle the mouse gives half sides: a picked origin per axis (fraction 0 or 0.5), else both with T
+fn AlecTools_createRectFromBase p =
+	if AlecTools_createByPivot then p * (2 * AlecTools_createPivot + [1, 1, 1])
+	else if AlecTools_createOptions.centered then 2 * p else p
 
 -- two opposite corners of the box of sides s and height h: from the origin, or around it (T)
 fn AlecTools_createRectCorners s h =
@@ -32,8 +34,13 @@ fn AlecTools_createRectFracs =
 	fracs
 )
 
--- [radius, 0, 0] clicked from a point of the base plane
-fn AlecTools_createRoundFromBase p = [length p, 0, 0]
+-- [radius, 0, 0] clicked from a point of the base plane; from an origin picked off the axis the distance is the diameter
+fn AlecTools_createRoundFromBase p =
+(
+	local f = AlecTools_createPivot
+	local onSide = AlecTools_createByPivot and (f.x != 0.5 or f.y != 0.5)
+	[(length p) / (if onSide then 2.0 else 1.0), 0, 0]
+)
 
 -- pivot fractions on a circle at height fraction z: the center and the 4 points on the X and Y axes
 fn AlecTools_createCircleFracs z = #([0.5, 0.5, z], [1, 0.5, z], [0, 0.5, z], [0.5, 1, z], [0.5, 0, z])

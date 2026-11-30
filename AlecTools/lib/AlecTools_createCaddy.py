@@ -34,8 +34,16 @@ ORIGIN_CHIPS = [
     ("M", "mid", "2 clicks: the origin in the middle of them", lambda: rt.AlecTools_createPickMid()),
     ("I", "intersect", "4 clicks, 2 lines: the origin where they cross", lambda: rt.AlecTools_createPickCross()),
 ]
-DIAMETER_CHIP = ("T", "diameter", "The origin and the next click are the ends of a diameter; the size box is the diameter",
+DIAMETER_CHIP = ("O", "diameter", "The size box is the diameter (D) instead of the radius (R)",
                  lambda: rt.AlecTools_createToggleDiameter())
+# a round shape's base modes: (chip, MAXScript name, tip); T cycles them
+BASE_MODES = [
+    ("Center", "center", "Click the center, then the radius"),
+    ("2P", "twoP", "Click the 2 ends of a diameter"),
+    ("3P", "threeP", "Click 3 points of the circle; it lies in their plane"),
+    ("TTR", "ttr", "Tangent to 2 lines (an edge, a straight spline segment, or 2 clicks); the radius from the mouse or typed"),
+    ("TTT", "ttt", "Tangent to 3 lines (an edge, a straight spline segment, or 2 clicks)"),
+]
 TOGGLE_CALLS = {"W": lambda: rt.AlecTools_createToggleEven(), "H": lambda: rt.AlecTools_createToggleHalf(),
                 "T": lambda: rt.AlecTools_createToggleCenter()}
 NEW_CHIP = ("N", "new", "Defined: make it and start a new one", lambda: rt.AlecTools_createAndNext())
@@ -64,6 +72,7 @@ def help_text(own):
         HELP_DRAG,
         "    Right click on a box: a size follows the mouse again, segments back to the default.",
     ] + HELP_PICKS + [
+        "A picked pivot (B, C, V) is the origin too: the object stays, sizes grow from it.",
         "Defined: right click or Enter = make it and end, N = make it and start a new one (not while a size is 0).",
         "    A left click does nothing.",
         "Right click (not on a box): leave a pick; before the sizes are set, cancel.",
@@ -163,7 +172,7 @@ class CreateCaddy(AlecTools_caddy.Caddy):
     MEASURE_AXES = 3
     # its toggle chips: (key, text, tip)
     TOGGLES = []
-    # a round shape: the T chip (diameter mode), the first size box is R or D
+    # a round shape: the Base row (T cycles it) and the O chip (the first size box is R or D)
     DIAMETER = False
     # the size box that takes the keys at the height step, and once the object is defined (None: they stay where they are)
     HEIGHT_FIELD = None
@@ -181,7 +190,7 @@ class CreateCaddy(AlecTools_caddy.Caddy):
         self.step = "corner"
         # another type's caddy takes its place: closing does not end the tool
         self.replaced = False
-        self.OWN_KEYS = "XYZAFDRBCVQMIEN" + "".join(t[0] for t in self.toggle_chips())
+        self.OWN_KEYS = "XYZAFDRBCVQMIENT" + "".join(t[0] for t in self.toggle_chips())
         super().__init__(self.SECTION, self.TITLE, "", "", buttons=False)
 
     # a text box; only the caddy moves the focus
@@ -232,6 +241,10 @@ class CreateCaddy(AlecTools_caddy.Caddy):
     def build(self):
         self.chip_row("Type <b>E</b>", [(name, "", "", lambda name=name: rt.AlecTools_createSetType(name)) for name in self.TYPES])
         self.calls["E"] = lambda: rt.AlecTools_createNextType()
+        if self.DIAMETER:
+            self.chip_row("Base <b>T</b>", [(chip, "", tip, lambda mode=mode: rt.AlecTools_createSetBase(rt.Name(mode)))
+                                            for chip, mode, tip in BASE_MODES])
+            self.calls["T"] = lambda: rt.AlecTools_createNextBase()
         self.field_row("Size", self.SIZES, SIZE_TEXT, AlecTools_caddy.unit_suffix().strip())
         self.field_row(self.SEGS_LABEL, self.SEGS, SEGS_TEXT, "")
         for i, n in zip(range(len(self.SIZES), len(self.lines)), self.segs()):
@@ -274,8 +287,9 @@ class CreateCaddy(AlecTools_caddy.Caddy):
         centered = not self.DIAMETER and bool(rt.AlecTools_createOptions.centered)
         if self.DIAMETER:
             self.letters[0][0].setText("D" if diameter else "R")
+        base = str(rt.AlecTools_createOptions.baseMode).lstrip("#").lower()
         lit = {"A": bool(rt.AlecTools_createOptions.autoGrid), "F": sub == "face", "D": sub == "three", "R": False,
-               "Q": sub == "movea", "M": sub == "mid", "I": sub == "cross", "T": diameter or centered,
+               "Q": sub == "movea", "M": sub == "mid", "I": sub == "cross", "T": centered, "O": diameter,
                "W": bool(rt.AlecTools_createEven), "H": bool(rt.AlecTools_createHalf), "N": False,
                "B": pivot == 1 and sub != "pivot", "C": pivot == (1 if self.FLAT else 2) and sub != "pivot",
                "V": sub == "pivot" or pivot == 3}
@@ -283,6 +297,8 @@ class CreateCaddy(AlecTools_caddy.Caddy):
             lit[key] = sub == "axis" and axis == i + 1
         for name in self.TYPES:
             lit[name] = name == self.TYPE
+        for chip, mode, tip in BASE_MODES:
+            lit[chip] = base == mode.lower()
         placed = step != "corner"
         enabled = {"A": step == "corner", "Q": placed, "B": placed, "C": placed, "V": placed, "N": step == "defined"}
         for key, b in self.chips.items():

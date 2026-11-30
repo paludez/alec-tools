@@ -1,6 +1,6 @@
 -- The Sphere type of Create Cylinder (tools/create/createCylinder.ms): a parametric Sphere; no height.
 --   Size Radius (Diameter). H: a hemisphere. Segs (kept for the session).
---   The pivot is the anchor: it sits on A and the sphere around it. Its places are the middles of the sides of the cube the sphere fits
+--   The pivot is always on A, the sphere around it. Its places are the middles of the sides of the cube the sphere fits
 --   in, and its center: B bottom (on the plane), C center. The hatched circle is on the plane, under the center: the sphere's section
 --   when the plane cuts it, else the circle it stands on (or hangs from).
 
@@ -31,6 +31,7 @@ struct AlecCreateSphere_Shape
 	keptSizes = #(),
 	flat = false,
 	hasDiameter = true,
+	signedAxes = [0, 0, 0],
 
 	-- [radius, 0, 0]
 	fn sizeNow = [AlecTools_createRadius AlecTools_createClicked.x, 0, 0],

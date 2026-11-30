@@ -5,6 +5,7 @@ import AlecTools_createCaddy
 CENTER = ("T", "center", "The first click is the middle of the base")
 SQUARE = ("W", "square", "Y follows X")
 PIVOT_PLACES = "a corner, an edge middle or the middle of the base."
+BOX_PLACES = "    a corner, an edge middle or a middle, at the bottom, the middle height or the top."
 
 
 class BoxTool(AlecTools_createCaddy.CreateCaddy):
@@ -24,7 +25,8 @@ class Box(BoxTool):
         "Click: the origin, the opposite corner, the height (snaps on).",
         "Size: typed negative = toward the minus side. Alt+X / Y / Z: 2 clicks, their distance.",
         "W: cube, Y and Z follow X. T: the first click is the middle of the base.",
-        "Pivot (from the origin on): B base, C center, V pick " + PIVOT_PLACES,
+        "Pivot (from the origin on): B base, C center, V pick:",
+        BOX_PLACES,
     ])
 
 

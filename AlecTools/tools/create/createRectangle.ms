@@ -17,6 +17,7 @@ struct AlecCreateRectangle_Shape
 	keptSizes = #(3),
 	flat = true,
 	hasDiameter = false,
+	signedAxes = [1, 1, 0],
 
 	-- [x, y, corner radius]
 	fn sizeNow =

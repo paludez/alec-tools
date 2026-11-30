@@ -44,12 +44,6 @@ fn AlecBBox_sources nodes =
 
 fn AlecBBox_copyColor = color 0 231 255
 
-fn AlecBBox_helpersLayer =
-(
-	local lay = LayerManager.getLayerFromName "BBox helpers"
-	if lay == undefined then LayerManager.newLayerFromName "BBox helpers" else lay
-)
-
 fn AlecBBox_freeName nm = if getNodeByName nm == undefined then nm else uniqueName nm
 
 -- what one cage is: the box b in frame, grown by offset on every side, its name, color and layer;
@@ -110,7 +104,7 @@ fn AlecBBox_specs sess =
 		(
 			local frame = if s.localAxes then AlecBBox_axesFrame sess n else matrix3 1
 			local nm = n.name + (if s.localAxes then "_bbox_L" else "_bbox_W")
-			local lay = if s.useLayer then AlecBBox_helpersLayer() else n.layer
+			local lay = if s.useLayer then AlecTools_layerNamed "BBox helpers" else n.layer
 			join specs (AlecBBox_specsFor (AlecTools_bounds (AlecTools_parts n) frame) frame nm lay s)
 		)
 	)
@@ -119,7 +113,7 @@ fn AlecBBox_specs sess =
 		local parts = #()
 		for n in sess.sources do join parts (AlecTools_parts n)
 		local frame = if s.localAxes then AlecBBox_axesFrame sess sess.sources[1] else matrix3 1
-		local lay = if s.useLayer then AlecBBox_helpersLayer() else LayerManager.current
+		local lay = if s.useLayer then AlecTools_layerNamed "BBox helpers" else LayerManager.current
 		specs = AlecBBox_specsFor (AlecTools_bounds parts frame) frame "BBox" lay s
 	)
 	specs

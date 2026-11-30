@@ -3,7 +3,7 @@
 --   Steps: origin A, opposite corner B, height (a Box). T: A is the middle of the base. Sizes X / Y / Z (typed negative: the
 --   minus side); Alt+X / Y / Z = 2 clicks, their distance.
 --   W cube: Y = Z = X (a square for a Plane or Rectangle). Segs (kept for the session). The Rectangle is in createRectangle.ms.
---   Pivot places: the corners, edge middles and the middle of the base, and the Box's center.
+--   Pivot places: the corners, edge middles and middle of the base; on a Box also at the middle height and the top.
 
 AlecTools_closeCaddy()
 fileIn (AlecTools_path "tools/create/createRectangle.ms")
@@ -34,6 +34,14 @@ fn AlecCreateBox_edges ov c0 s f =
 		)
 )
 
+-- pivot places of a Box: those of its base at the bottom, the middle height and the top
+fn AlecCreateBox_pivotFracs =
+(
+	local fracs = #()
+	for z in #(0.0, 0.5, 1.0) do for f in AlecTools_createRectFracs() do append fracs [f.x, f.y, z]
+	fracs
+)
+
 -- the Box type, and with asPlane the Plane type
 struct AlecCreateBox_Shape
 (
@@ -47,6 +55,7 @@ struct AlecCreateBox_Shape
 	keptSizes = #(),
 	flat = false,
 	hasDiameter = false,
+	signedAxes = [1, 1, 1],
 
 	-- a cube takes X for all three, a plane has no height
 	fn sizeNow =
@@ -67,7 +76,7 @@ struct AlecCreateBox_Shape
 		local c = (corners s)[2]
 		[c.x, c.y, 0]
 	),
-	fn pivotFracs = AlecTools_createRectFracs() + (if asPlane then #() else #([0.5, 0.5, 0.5])),
+	fn pivotFracs = if asPlane then AlecTools_createRectFracs() else AlecCreateBox_pivotFracs(),
 	fn segs = AlecCreateBox_segs,
 	fn measured i d = #(i, d),
 	fn fieldValues s = #(abs s.x, abs s.y, abs s.z),
@@ -95,7 +104,7 @@ struct AlecCreateBox_Shape
 )
 
 fn AlecCreateBox_shapes =
-	#(AlecCreateBox_Shape(), AlecCreateBox_Shape name:"Plane" asPlane:true flat:true sizeCount:2, AlecCreateRectangle_Shape())
+	#(AlecCreateBox_Shape(), AlecCreateBox_Shape name:"Plane" asPlane:true flat:true sizeCount:2 signedAxes:[1, 1, 0], AlecCreateRectangle_Shape())
 
 -- macro entry: typeName "Rectangle" for its own macro, else the type used last
 fn AlecCreateBox_run typeName:undefined = AlecTools_createRun (AlecCreateBox_shapes()) typeName

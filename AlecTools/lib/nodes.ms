@@ -7,6 +7,13 @@ fn AlecTools_isMeasurable node =
 	(sc == GeometryClass or sc == shape) and classOf node != Targetobject
 )
 
+-- the layer called name, made when there is none
+fn AlecTools_layerNamed name =
+(
+	local lay = LayerManager.getLayerFromName name
+	if lay == undefined then LayerManager.newLayerFromName name else lay
+)
+
 fn AlecTools_inClosedGroup node = isGroupMember node and not (isOpenGroupMember node)
 
 -- the head of a group whose members are not open
@@ -292,4 +299,21 @@ fn AlecTools_closestOnLines p1 p2 p3 p4 =
 		local e = dot v w
 		#(p1 + u * ((b * e - c * d) / den), p3 + v * ((a * e - b * d) / den))
 	)
+)
+
+-- the angle between two directions, 0..180 degrees
+fn AlecTools_angleBetween u v =
+(
+	local d = dot (normalize u) (normalize v)
+	acos (amax -1.0 (amin 1.0 d))
+)
+
+-- the end of the segment a b farther from p
+fn AlecTools_farEnd a b p = if distance a p > distance b p then a else b
+
+-- the points moved onto the plane of the given normal through the first one
+fn AlecTools_projectToPlane points normal =
+(
+	local n = normalize normal
+	for p in points collect p - n * (dot (p - points[1]) n)
 )

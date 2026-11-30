@@ -108,14 +108,14 @@ AlecTools_createSetPivot 3
 AlecTools_createTrack (CS_screen [0, 0, 20]) [0, 0, 0] false
 CS_check "V: the top under the mouse" (AlecTools_createHoverPivot == [0.5, 0.5, 1])
 AlecTools_createClick (CS_screen [0, 0, 20]) [0, 0, 0] false
-CS_check "V: top picked, the sphere hangs below A" (AlecTools_createPivot == [0.5, 0.5, 1] and CS_near (AlecTools_createPivotAt [0.5, 0.5, 0.5] [10, 0, 0]) [0, 0, -10])
+CS_check "V: top picked, the sphere stays and A moves to its top" (AlecTools_createPivot == [0.5, 0.5, 1] and CS_near AlecTools_createFrame.row4 [0, 0, 20] and CS_near (AlecTools_createPivotAt [0.5, 0.5, 0.5] [10, 0, 0]) [0, 0, -10])
 AlecTools_createEnter()
 global CS_made = selection[1]
 CS_check "Enter: Sphere made, tool ends" (objects.count == CS_count + 1 and CS_made != undefined and classOf CS_made == Sphere and not AlecTools_createRunning)
 if CS_made != undefined do
 (
 	CS_bb = CS_bounds CS_made
-	CS_check "sphere below the plane, pivot on top" (CS_made.radius == 10 and CS_near CS_made.pos [0, 0, 0] and CS_near CS_bb[1] [-10, -10, -20] and CS_near CS_bb[2] [10, 10, 0])
+	CS_check "sphere stayed on the plane, pivot on top" (CS_made.radius == 10 and CS_near CS_made.pos [0, 0, 20] and CS_near CS_bb[1] [-10, -10, 0] and CS_near CS_bb[2] [10, 10, 20])
 	delete CS_made
 )
 
@@ -137,6 +137,7 @@ if CS_made != undefined do delete CS_made
 -- diameter mode: the sphere's hatched circle spans A and the second click; bottom pivot: it stands on the circle's middle
 AlecTools_createReset()
 AlecTools_createOptions.diameter = true
+AlecTools_createOptions.baseMode = #twoP
 AlecTools_createRunning = true
 AlecTools_createClick [0, 0] [0, 0, 0] true
 AlecTools_createTrack [0, 0] [0, 8, 0] true
@@ -161,6 +162,7 @@ AlecTools_createClick [0, 0] [12, 0, 0] true
 CS_check "diameter mode, Alt+X: the box is the distance, the radius half" (AlecTools_createTyped[1] == 12 and CS_near (AlecTools_createSizeNow()) [6, 0, 0])
 AlecTools_createRightClick()
 AlecTools_createOptions.diameter = false
+AlecTools_createOptions.baseMode = #center
 
 -- the caddy and its keys
 AlecTools_createReset()
@@ -170,9 +172,9 @@ CS_check "caddy open" (AlecTools_caddyOpen == "CreateCylinder")
 CS_check "caddy: 1 size box, 1 segment box, H and no W" ((CS_py "c = cs_caddy(); rt.CS_value = len(c.lines) == 2 and 'H' in c.chips and 'W' not in c.chips and c.lines[1].text() == '32'") == true)
 CS_py "cs_key(QtCore.Qt.Key_7, '7')"
 CS_check "typed 7 in R" (AlecTools_createTyped[1] == 7)
-CS_py "cs_key(QtCore.Qt.Key_T, 't')"
-CS_check "T: the box is the diameter, 14" (AlecTools_createTyped[1] == 14 and (CS_py "c = cs_caddy(); rt.CS_value = c.lines[0].text() == '14' and c.letters[0][0].text() == 'D'") == true)
-CS_py "cs_key(QtCore.Qt.Key_T, 't')"
+CS_py "cs_key(QtCore.Qt.Key_O, 'o')"
+CS_check "O: the box is the diameter, 14" (AlecTools_createTyped[1] == 14 and (CS_py "c = cs_caddy(); rt.CS_value = c.lines[0].text() == '14' and c.letters[0][0].text() == 'D'") == true)
+CS_py "cs_key(QtCore.Qt.Key_O, 'o')"
 CS_py "cs_key(QtCore.Qt.Key_H, 'h')"
 CS_check "H: half, its chip lit" (AlecTools_createHalf and (CS_py "rt.CS_value = cs_caddy().chips['H'].isChecked()") == true)
 CS_py "cs_key(QtCore.Qt.Key_Escape, '')"

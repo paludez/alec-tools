@@ -35,6 +35,10 @@ fn AlecTools_addDimension ov p1 p2 tick length =
 	append ov.labels #((p1 + p2) / 2 + tick * 1.5, units.formatValue length)
 )
 
+-- the sides of the polygon through the points (world), closed back to the first
+fn AlecTools_addPolygon ov points =
+	for i = 1 to points.count do append ov.lines #(points[i], points[(mod i points.count) + 1])
+
 -- an arc of radius r around c in the plane of the unit vectors u, v (frame coords), from angle a0 to a1 (degrees)
 fn AlecTools_addArc ov c u v r frame col a0:0 a1:360 =
 (

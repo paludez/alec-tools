@@ -25,13 +25,6 @@ fn AlecMeasureAngle_ended =
 
 fn AlecMeasureAngle_draw = if AlecMeasureAngle_overlay != undefined do AlecTools_drawOverlay AlecMeasureAngle_overlay
 
--- the angle between two directions, 0..180 degrees
-fn AlecMeasureAngle_between u v =
-(
-	local d = dot (normalize u) (normalize v)
-	acos (amax -1.0 (amin 1.0 d))
-)
-
 -- an angle and the one that completes it to 180, as "a deg / b deg"
 fn AlecMeasureAngle_format a =
 (
@@ -46,13 +39,10 @@ fn AlecMeasureAngle_addExtension ov a b p =
 	else if t > 1 do append ov.lines #(b, p)
 )
 
--- the end of the segment a b farther from p
-fn AlecMeasureAngle_farEnd a b p = if distance a p > distance b p then a else b
-
 -- the angle at the meeting points c of the segments p1 p2 and p3 p4, toward each segment's far end, so the click order does not matter
 fn AlecMeasureAngle_cornerAngle p1 p2 p3 p4 c =
 (
-	AlecMeasureAngle_between ((AlecMeasureAngle_farEnd p1 p2 c[1]) - c[1]) ((AlecMeasureAngle_farEnd p3 p4 c[2]) - c[2])
+	AlecTools_angleBetween ((AlecTools_farEnd p1 p2 c[1]) - c[1]) ((AlecTools_farEnd p3 p4 c[2]) - c[2])
 )
 
 -- the overlay of the line points (2 to 4, the last one may be the mouse): the segments, and with both lines the angle where they meet
@@ -87,13 +77,6 @@ fn AlecMeasureAngle_linesOverlay points =
 	ov
 )
 
--- the points moved onto the plane of the given normal through the first one
-fn AlecMeasureAngle_project points normal =
-(
-	local n = normalize normal
-	for p in points collect p - n * (dot (p - points[1]) n)
-)
-
 -- state of the running command, global so the Ctrl watcher (lib/ctrlKey.ms) and the caddy can reach it:
 -- the plane on or off, its normal and name, the clicked line points and the mouse point
 global AlecMeasureAngle_flat = false
@@ -122,7 +105,7 @@ fn AlecMeasureAngle_linePoints =
 (
 	local points = for p in AlecMeasureAngle_fixed collect p
 	if AlecMeasureAngle_cursor != undefined and (mod points.count 2) == 1 do append points AlecMeasureAngle_cursor
-	if AlecMeasureAngle_flat and points.count > 0 then AlecMeasureAngle_project points AlecMeasureAngle_normal else points
+	if AlecMeasureAngle_flat and points.count > 0 then AlecTools_projectToPlane points AlecMeasureAngle_normal else points
 )
 
 -- the Measure Angle caddy, while open, shows the last angle in its result line (its module is imported: it put lib on sys.path)

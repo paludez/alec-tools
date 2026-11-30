@@ -40,6 +40,8 @@ DEFAULTS = {
         SEPARATOR,
         "MeasureClearance", "MeasureGap", "MeasureAngle", "MeasureBBox", "Measure",
         SEPARATOR,
+        "DimensionLinear", "DimensionAngle", "DimensionRadius", "DimensionSettings",
+        SEPARATOR,
         "UsePivotPointCenter", "UseSelectionCenter", "UseTransformCoordinateCenter",
         SEPARATOR,
         "Scale", "Size",
