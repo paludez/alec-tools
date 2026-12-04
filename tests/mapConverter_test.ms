@@ -2,14 +2,6 @@
 -- (renderMap of the source against renderMap of the result), keep the color space, and stay connected to their materials.
 fileIn (AlecTools_path "tools/convert/mapConverter.ms")
 
-global MC_fails = #()
-
-fn MC_check label ok =
-(
-	if ok then format "PASS %\n" label
-	else (format "FAIL %\n" label; append MC_fails label)
-)
-
 -- a 64 x 64 image of 16 blocks of different colors, so that any flip, turn or shift shows
 fn MC_image =
 (
@@ -48,10 +40,10 @@ fn MC_same label m target =
 (
 	local out = MC_converted m target
 	local d = MC_diff m out
-	MC_check (label + " (" + d as string + ")") (d < 6)
+	T_check (label + " (" + d as string + ")") (d < 6)
 	local back = MC_converted out (AlecMapConverter_kind m)
 	local d2 = MC_diff m back
-	MC_check (label + " and back (" + d2 as string + ")") (d2 < 6)
+	T_check (label + " and back (" + d2 as string + ")") (d2 < 6)
 )
 
 fn MC_setCoords c til ofs angle =
@@ -116,23 +108,23 @@ fn MC_colorTests f =
 	(
 		local b = MC_bitmapIn f cs
 		local u = MC_converted b 3
-		MC_check ("color " + cs + ": Uber Bitmap takes the name") (u.Filename_ColorSpace == cs)
-		MC_check ("color " + cs + ": Bitmap -> Uber Bitmap renders alike") (MC_diff b u < 4)
+		T_check ("color " + cs + ": Uber Bitmap takes the name") (u.Filename_ColorSpace == cs)
+		T_check ("color " + cs + ": Bitmap -> Uber Bitmap renders alike") (MC_diff b u < 4)
 		local back = MC_converted u 1
-		MC_check ("color " + cs + ": Uber Bitmap -> Bitmap keeps it") (back.bitmap.colorSpace == cs)
+		T_check ("color " + cs + ": Uber Bitmap -> Bitmap keeps it") (back.bitmap.colorSpace == cs)
 		if AlecTools_hasVRay() do
 		(
 			local v = MC_converted b 2
-			MC_check ("color " + cs + ": Bitmap -> VRayBitmap renders alike") (MC_diff b v < 4)
-			MC_check ("color " + cs + ": VRayBitmap -> Uber Bitmap takes the name") ((MC_converted v 3).Filename_ColorSpace == cs)
-			MC_check ("color " + cs + ": VRayBitmap -> Bitmap keeps it") ((MC_converted v 1).bitmap.colorSpace == cs)
+			T_check ("color " + cs + ": Bitmap -> VRayBitmap renders alike") (MC_diff b v < 4)
+			T_check ("color " + cs + ": VRayBitmap -> Uber Bitmap takes the name") ((MC_converted v 3).Filename_ColorSpace == cs)
+			T_check ("color " + cs + ": VRayBitmap -> Bitmap keeps it") ((MC_converted v 1).bitmap.colorSpace == cs)
 		)
 	)
 	local auto = Bitmaptexture filename:f
-	MC_check "color by the rules: Uber Bitmap stays auto" ((MC_converted auto 3).Filename_ColorSpace == "auto")
+	T_check "color by the rules: Uber Bitmap stays auto" ((MC_converted auto 3).Filename_ColorSpace == "auto")
 	local ua = osl_UberBitmap2b()
 	ua.filename = f
-	if AlecTools_hasVRay() do MC_check "color auto: VRayBitmap stays auto" ((MC_converted ua 2).color_space == 4)
+	if AlecTools_hasVRay() do T_check "color auto: VRayBitmap stays auto" ((MC_converted ua 2).color_space == 4)
 )
 
 -- Bitmap and VRayBitmap share the Coordinates and Output rollouts, the cropping and the channel outputs
@@ -149,16 +141,16 @@ fn MC_rolloutTests f =
 	b.clipw = 0.5
 	b.alphaSource = 2
 	local v = MC_converted b 2
-	MC_check "Bitmap -> VRayBitmap keeps the coordinates" (v.coords.mapChannel == 3 and abs (v.coords.blur - 0.4) < 0.001 and v.coords.U_Angle == 12)
-	MC_check "Bitmap -> VRayBitmap keeps the output" (v.output.invert and v.output.RGB_Level == 1.5)
-	MC_check "Bitmap -> VRayBitmap keeps the cropping" (v.cropplace_on and abs (v.cropplace_u - 0.1) < 0.001 and abs (v.cropplace_width - 0.5) < 0.001)
-	MC_check "Bitmap -> VRayBitmap keeps the alpha source" (v.alphaSource == 2)
+	T_check "Bitmap -> VRayBitmap keeps the coordinates" (v.coords.mapChannel == 3 and abs (v.coords.blur - 0.4) < 0.001 and v.coords.U_Angle == 12)
+	T_check "Bitmap -> VRayBitmap keeps the output" (v.output.invert and v.output.RGB_Level == 1.5)
+	T_check "Bitmap -> VRayBitmap keeps the cropping" (v.cropplace_on and abs (v.cropplace_u - 0.1) < 0.001 and abs (v.cropplace_width - 0.5) < 0.001)
+	T_check "Bitmap -> VRayBitmap keeps the alpha source" (v.alphaSource == 2)
 	local back = MC_converted v 1
-	MC_check "VRayBitmap -> Bitmap keeps all of it" (back.coords.mapChannel == 3 and back.output.invert and back.apply and abs (back.clipw - 0.5) < 0.001 and back.alphaSource == 2)
+	T_check "VRayBitmap -> Bitmap keeps all of it" (back.coords.mapChannel == 3 and back.output.invert and back.apply and abs (back.clipw - 0.5) < 0.001 and back.alphaSource == 2)
 	local r = AlecMapConverter_read b
 	local u = AlecMapConverter_write r 3
-	MC_check "Bitmap -> Uber Bitmap keeps the map channel" (u.UVSet == 3)
-	MC_check "Bitmap -> Uber Bitmap lists what it cannot hold" (r.notes.count >= 3)
+	T_check "Bitmap -> Uber Bitmap keeps the map channel" (u.UVSet == 3)
+	T_check "Bitmap -> Uber Bitmap lists what it cannot hold" (r.notes.count >= 3)
 )
 
 fn MC_slot mtl = AlecMapConverter_kind (if classOf mtl.base_color_map == MultiOutputChannelTexmapToTexmap then mtl.base_color_map.sourceMap else mtl.base_color_map)
@@ -177,10 +169,10 @@ fn MC_sceneTests f =
 		select #(b1, b2)
 		AlecMapConverter_execute (AlecMapConverter_Settings input:1 target:target)
 		local tn = AlecMapConverter_kindName target
-		MC_check ("selected objects -> " + tn + ": both materials have it") (MC_slot m1 == target and MC_slot m2 == target)
-		MC_check ("selected objects -> " + tn + ": still one shared map") (m1.base_color_map == m2.base_color_map)
+		T_check ("selected objects -> " + tn + ": both materials have it") (MC_slot m1 == target and MC_slot m2 == target)
+		T_check ("selected objects -> " + tn + ": still one shared map") (m1.base_color_map == m2.base_color_map)
 		local map = if target == 3 then m1.base_color_map.sourceMap else m1.base_color_map
-		MC_check ("selected objects -> " + tn + ": name kept") (map.name == "MC_shared")
+		T_check ("selected objects -> " + tn + ": name kept") (map.name == "MC_shared")
 	)
 	local u = osl_UberBitmap2b()
 	u.filename = f
@@ -190,11 +182,11 @@ fn MC_sceneTests f =
 	local m3 = OpenPBR_Material name:"MC_m3" base_color_map:col geometry_opacity_map:alpha
 	local b3 = box name:"MC_box3" material:m3
 	AlecMapConverter_execute (AlecMapConverter_Settings input:2 target:1)
-	MC_check "scene -> Bitmap: the color output became a Bitmap" (classOf m3.base_color_map == Bitmaptexture and m3.base_color_map.rgbOutput == 0)
-	MC_check "scene -> Bitmap: the A output became a Bitmap that gives its alpha" (classOf m3.geometry_opacity_map == Bitmaptexture and m3.geometry_opacity_map.rgbOutput == 1)
+	T_check "scene -> Bitmap: the color output became a Bitmap" (classOf m3.base_color_map == Bitmaptexture and m3.base_color_map.rgbOutput == 0)
+	T_check "scene -> Bitmap: the A output became a Bitmap that gives its alpha" (classOf m3.geometry_opacity_map == Bitmaptexture and m3.geometry_opacity_map.rgbOutput == 1)
 	AlecMapConverter_execute (AlecMapConverter_Settings input:2 target:3)
-	MC_check "scene -> Uber Bitmap: alpha as RGB goes to the A output" (classOf m3.geometry_opacity_map == MultiOutputChannelTexmapToTexmap and m3.geometry_opacity_map.outputChannelIndex == 5)
-	MC_check "scene -> Uber Bitmap: nothing left to convert" ((AlecMapConverter_sources (AlecMapConverter_Settings input:2 target:3)).count == 0)
+	T_check "scene -> Uber Bitmap: alpha as RGB goes to the A output" (classOf m3.geometry_opacity_map == MultiOutputChannelTexmapToTexmap and m3.geometry_opacity_map.outputChannelIndex == 5)
+	T_check "scene -> Uber Bitmap: nothing left to convert" ((AlecMapConverter_sources (AlecMapConverter_Settings input:2 target:3)).count == 0)
 	delete #(b1, b2, b3)
 )
 
@@ -207,5 +199,4 @@ fn MC_sceneTests f =
 	deleteFile f
 )
 
-format "% failures\n" MC_fails.count
-for label in MC_fails do format "FAIL %\n" label
+T_end()

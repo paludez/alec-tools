@@ -82,7 +82,7 @@ fn AlecTools_bounds nodes frame =
 	AlecTools_pointsBounds corners
 )
 
--- a prim of a USD stage: its controller has no pos or scale to set (docs/max-verified.md)
+-- a prim of a USD stage: its controller has no pos or scale to set (docs/verified/nodes.md)
 fn AlecTools_isUsdPrim node = classOf node.controller == USDXformableController
 
 -- true when an ancestor of node (its parent, or a parent further up) is in nodes

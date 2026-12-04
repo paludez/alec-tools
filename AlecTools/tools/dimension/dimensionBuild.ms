@@ -142,19 +142,20 @@ fn AlecDimension_standard =
 	d["endType"] = "tick"       -- arrow, tick, dot, none
 	d["endSize"] = 3.0          -- DIMASZ
 	d["textGap"] = 1.5          -- DIMGAP
-	d["textPos"] = "above"      -- above, centered (the line is broken around the text)
+	d["textPos"] = "above"      -- above, below, centered (the line is broken around the text)
 	d["font"] = "Arial"
 	d["textHeight"] = 7.0
 	d["widthScale"] = 100.0     -- percent
 	d["kerning"] = 0.0
-	d["leading"] = 0.0
 	d["lineThick"] = 0.25
 	d["endThick"] = 0.5
 	d["scale"] = 1.0            -- global multiplier
 	d["depth"] = 0.0            -- 0 = flat
-	d["units"] = "cm"           -- mm, cm, m
-	d["decimals"] = 0.0
-	d["angleDecimals"] = 0.0
+	d["units"] = "max"          -- max (Max's display units), mm, cm, m
+	d["unitSuffix"] = true      -- the unit after a length
+	d["unitGap"] = 2.0          -- from the number to the unit, between their outlines
+	d["decimals"] = 1.0
+	d["angleDecimals"] = 1.0
 	d["prefixR"] = "R"
 	d["prefixD"] = bit.intAsChar 216  -- Ø
 	d["color"] = "#FFFFFF"
@@ -168,6 +169,23 @@ fn AlecDimension_merge a b =
 	for k in a.keys do d[k] = a[k]
 	for k in b.keys do d[k] = b[k]
 	d
+)
+
+-- the styles a new scene starts with (Dimension - Settings, Save as default); a test points it elsewhere
+global AlecDimension_defaultsFile
+if AlecDimension_defaultsFile == undefined do AlecDimension_defaultsFile = getDir #userScripts + "/AlecTools.dimstyles.json"
+
+-- the styles of the defaults file, Standard among them (the built-in one when the file has none)
+fn AlecDimension_defaultStyles =
+(
+	local styles = Dictionary #string
+	if doesFileExist AlecDimension_defaultsFile do
+	(
+		local saved = AlecDimension_fromJson ((dotNetClass "System.IO.File").ReadAllText AlecDimension_defaultsFile)
+		for k in saved.keys where classOf saved[k] == Dictionary do styles[k] = saved[k]
+	)
+	if not hasDictValue styles "Standard" do styles["Standard"] = AlecDimension_standard()
+	styles
 )
 
 fn AlecDimension_settingsHelpers = for h in helpers where isProperty h #alecDimStyles collect h
@@ -192,7 +210,7 @@ fn AlecDimension_combineHelpers merged =
 	)
 )
 
--- the Point helper that holds the styles; made (with Standard) when there is none and make is true
+-- the Point helper that holds the styles; made (with the default styles) when there is none and make is true
 fn AlecDimension_settingsNode make:true =
 (
 	local found = AlecDimension_settingsHelpers()
@@ -206,9 +224,7 @@ fn AlecDimension_settingsNode make:true =
 	(
 		local h = Point name:"Dimension Settings" size:10 box:true cross:false
 		custAttributes.add h AlecDimension_settingsDef
-		local styles = Dictionary #string
-		styles["Standard"] = AlecDimension_standard()
-		h.alecDimStyles = AlecDimension_toJson styles
+		h.alecDimStyles = AlecDimension_toJson (AlecDimension_defaultStyles())
 		h.renderable = false
 		(AlecTools_layerNamed AlecDimension_layer).addNode h
 		h.isFrozen = true
@@ -216,11 +232,11 @@ fn AlecDimension_settingsNode make:true =
 	)
 )
 
--- the named styles of the scene (an empty dictionary without the helper)
+-- the named styles of the scene (the default ones while it has no helper)
 fn AlecDimension_styles =
 (
 	local h = AlecDimension_settingsNode make:false
-	if h == undefined then Dictionary #string else AlecDimension_fromJson h.alecDimStyles
+	if h == undefined then AlecDimension_defaultStyles() else AlecDimension_fromJson h.alecDimStyles
 )
 
 -- the names of the scene's styles, sorted; Standard is always one of them
@@ -249,7 +265,7 @@ fn AlecDimension_overridesOn ca =
 )
 
 -- the sizes used by a build: style value x global multiplier x the dimension's line, end or text multiplier
-struct AlecDimension_Lengths (exo, exe, dle, lineT, endSize, endT, height, gap, depth)
+struct AlecDimension_Lengths (exo, exe, dle, lineT, endSize, endT, height, gap, unitGap, depth)
 
 fn AlecDimension_sizes st ca =
 (
@@ -258,7 +274,7 @@ fn AlecDimension_sizes st ca =
 	local e = g * ca.endMult
 	local t = g * ca.textMult
 	AlecDimension_Lengths exo:(st["extOffset"] * l) exe:(st["extBeyond"] * l) dle:(st["lineBeyond"] * l) lineT:(st["lineThick"] * l) \
-		endSize:(st["endSize"] * e) endT:(st["endThick"] * e) height:(st["textHeight"] * t) gap:(st["textGap"] * t) depth:(st["depth"] * g)
+		endSize:(st["endSize"] * e) endT:(st["endThick"] * e) height:(st["textHeight"] * t) gap:(st["textGap"] * t) unitGap:(st["unitGap"] * t) depth:(st["depth"] * g)
 )
 
 -- text
@@ -266,11 +282,28 @@ fn AlecDimension_sizes st ca =
 -- an angle in degrees with the style's decimals
 fn AlecDimension_formatAngle a st = formattedPrint a format:("." + ((st["angleDecimals"] as integer) as string) + "f") + bit.intAsChar 176
 
--- a length (system units) in the style's units and decimals
+-- the unit of a style's lengths: its own, or Max's display unit for "max" (cm when Max does not show metric units)
+fn AlecDimension_unitName st =
+(
+	if st["units"] != "max" then st["units"]
+	else if units.DisplayType != #metric then "cm"
+	else case units.MetricType of
+	(
+		#millimeters: "mm"
+		#meters: "m"
+		#kilometers: "km"
+		default: "cm"
+	)
+)
+
+global AlecDimension_unitMark = bit.intAsChar 0xE000  -- stands for the unit gap in a text (a private use character)
+
+-- a length (system units) in the style's unit and decimals, the unit mark and the unit after it when the style says so
 fn AlecDimension_formatLength len st =
 (
-	local v = len / (units.decodeValue ("1" + st["units"]))
-	formattedPrint v format:("." + ((st["decimals"] as integer) as string) + "f")
+	local u = AlecDimension_unitName st
+	local v = len / (units.decodeValue ("1" + u))
+	formattedPrint v format:("." + ((st["decimals"] as integer) as string) + "f") + (if st["unitSuffix"] then AlecDimension_unitMark + u else "")
 )
 
 -- the text shown: the override with "<>" as the value (or the value), between prefix and suffix
@@ -300,14 +333,57 @@ fn AlecDimension_readSign tm =
 fn AlecDimension_facesNotUp p = (for f = 1 to polyop.getNumFaces p where (polyop.getFaceNormal p f).z < 0.5 collect f) as bitArray
 
 -- a flat (or extruded) Editable Poly of the text, in its own space (TextPlus: baseline of the first line at y 0, centered on x)
-fn AlecDimension_textNode s st sz =
+fn AlecDimension_textPiece s st sz =
 (
-	local t = TextPlus size:sz.height alignment:1 hscale:st["widthScale"] tracking:st["kerning"] leading:st["leading"] extrudeamount:sz.depth
+	local t = TextPlus size:sz.height alignment:1 hscale:st["widthScale"] tracking:st["kerning"] extrudeamount:sz.depth
 	t.SetPlaintextString s
 	for i = 1 to s.count do t.SetCharacter i (bit.charAsInt s[i]) st["font"] 1 0
 	convertToPoly t
 	if sz.depth <= 0 do polyop.deleteFaces t (AlecDimension_facesNotUp t)
 	t
+)
+
+-- the nodes attached to the first one, which is given back
+fn AlecDimension_attachAll nodes =
+(
+	for i = 2 to nodes.count do polyop.attach nodes[1] nodes[i]
+	nodes[1]
+)
+
+-- one line of text, the unit gap where its unit marks are
+fn AlecDimension_textLine s st sz =
+(
+	local pieces = for p in filterString s AlecDimension_unitMark where trimLeft p != "" collect AlecDimension_textPiece p st sz
+	for i = 2 to pieces.count do
+	(
+		local right = (nodeGetBoundingBox pieces[i - 1] (matrix3 1))[2].x
+		local left = (nodeGetBoundingBox pieces[i] (matrix3 1))[1].x
+		pieces[i].pos = [right + sz.unitGap - left, 0, 0]
+	)
+	AlecDimension_attachAll pieces
+)
+
+-- the text, as AlecDimension_textPiece; with a unit mark each line is made apart, centered under the first one
+fn AlecDimension_textNode s st sz =
+(
+	if findString s AlecDimension_unitMark == undefined then AlecDimension_textPiece s st sz
+	else
+	(
+		local rows = filterString s "
+" splitEmptyTokens:true
+		local made = #()
+		local mid = undefined
+		for i = 1 to rows.count where trimLeft rows[i] != "" do
+		(
+			local n = AlecDimension_textLine rows[i] st sz
+			local b = nodeGetBoundingBox n (matrix3 1)
+			local c = (b[1].x + b[2].x) / 2
+			if mid == undefined do mid = c
+			n.pos = [mid - c, (1 - i) * sz.height, 0]
+			append made n
+		)
+		AlecDimension_attachAll made
+	)
 )
 
 -- where the text goes, dimension-local: the matrix from the text's own space. cx, lineY: the middle of the dimension line;
@@ -317,10 +393,14 @@ fn AlecDimension_textFrame tm ca st sz cx lineY b =
 	local sgn = AlecDimension_readSign tm
 	if ca.textFlip do sgn = -sgn
 	local centered = st["textPos"] == "centered"
+	local below = st["textPos"] == "below"
 	local w = b[2] - b[1]
-	local shift = transMatrix (-[(b[1].x + b[2].x) / 2, (if centered then (b[1].y + b[2].y) / 2 else b[1].y), 0])
-	local lineLocal = if centered then 0 else -(sz.lineT / 2 + sz.gap)  -- the line's y in the text frame
-	local center = [0, (if centered then 0 else w.y / 2), 0]
+	-- the text's own y 0: its middle, its top (below the line) or its bottom (above it)
+	local base = if centered then (b[1].y + b[2].y) / 2 else if below then b[2].y else b[1].y
+	local shift = transMatrix (-[(b[1].x + b[2].x) / 2, base, 0])
+	local away = sz.lineT / 2 + sz.gap
+	local lineLocal = if centered then 0 else if below then away else -away  -- the line's y in the text frame
+	local center = [0, (if centered then 0 else if below then -w.y / 2 else w.y / 2), 0]
 	local spin = (transMatrix (-center)) * (rotateZMatrix ca.textRotate) * (transMatrix center)
 	local tilt = (transMatrix [0, -lineLocal, 0]) * (rotateXMatrix ca.textTilt) * (transMatrix [0, lineLocal, 0])
 	local place = matrix3 [sgn, 0, 0] [0, sgn, 0] [0, 0, 1] [cx, lineY - sgn * lineLocal, 0]
@@ -610,11 +690,11 @@ fn AlecDimension_material hex =
 fn AlecDimension_data node = if classOf node.baseObject == Editable_Poly then custAttributes.get node.baseObject AlecDimension_def
 
 -- empties the dimension's poly and fills it again from its attribute; keeps the style used as resolved.
--- helper: false for a preview, which makes no settings helper
-fn AlecDimension_build node helper:true =
+-- helper: false for a preview, which makes no settings helper; base: the style values to build with instead of its style's
+fn AlecDimension_build node helper:true base:undefined =
 (
 	local ca = AlecDimension_data node
-	local base = AlecDimension_baseStyle ca
+	if base == undefined do base = AlecDimension_baseStyle ca
 	local st = AlecDimension_merge base (AlecDimension_overridesOn ca)
 	local sz = AlecDimension_sizes st ca
 	local n = polyop.getNumVerts node
@@ -635,7 +715,10 @@ fn AlecDimension_build node helper:true =
 	ca.resolved = AlecDimension_toJson base
 	if helper do AlecDimension_settingsNode()
 	node.material = AlecDimension_material st["color"]
+	-- seen by the camera only: no shadows cast or received, not in reflections or refractions
 	node.castShadows = false
+	node.receiveShadows = false
+	node.secondaryVisibility = false
 	(AlecTools_layerNamed AlecDimension_layer).addNode node
 	node
 )

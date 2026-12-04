@@ -4,16 +4,6 @@
 
 fileIn (AlecTools_path "tools/transform/typeTransform.ms")
 
-global TT_failed = #()
-
-global TT_check = fn f label ok =
-(
-	if ok then format "PASS %\n" label
-	else (format "FAIL %\n" label; append TT_failed label)
-)
-
-global TT_near = fn f a b = (distance a b) < 0.01
-
 -- the world position of one id, read the way the test knows, not the way the tool does
 global TT_pos = fn f obj cls id =
 (
@@ -47,7 +37,7 @@ global TT_center = fn f pts = AlecTools_boundsCenter (AlecTools_pointsBounds pts
 global TT_sameAll = fn f a b =
 (
 	local ok = a.count == b.count
-	if ok do for i = 1 to a.count where not (TT_near a[i] b[i]) do ok = false
+	if ok do for i = 1 to a.count where not (T_near a[i] b[i]) do ok = false
 	ok
 )
 
@@ -167,32 +157,32 @@ global TT_run = fn f make mode v system =
 )
 
 -- the indices of the points that moved
-global TT_moved = fn f r = for i = 1 to r[2].count where not (TT_near r[2][i] r[3][i]) collect i
+global TT_moved = fn f r = for i = 1 to r[2].count where not (T_near r[2][i] r[3][i]) collect i
 
 global TT_vertChecks = fn f label make =
 (
 	local r = TT_run make #move [10, 0, 0] #world
 	local moved = TT_moved r
-	TT_check (label + " begins") (r[1] == undefined)
-	TT_check (label + " World move moves the selection only") (moved.count > 0 and moved.count < r[2].count)
-	TT_check (label + " World move by 10") (TT_near (r[3][moved[1]] - r[2][moved[1]]) [10, 0, 0])
+	T_check (label + " begins") (r[1] == undefined)
+	T_check (label + " World move moves the selection only") (moved.count > 0 and moved.count < r[2].count)
+	T_check (label + " World move by 10") (T_near (r[3][moved[1]] - r[2][moved[1]]) [10, 0, 0])
 
 	r = TT_run make #move [10, 0, 0] #local
-	TT_check (label + " Local move") (TT_near (r[3][moved[1]] - r[2][moved[1]]) ([10, 0, 0] * r[4]))
+	T_check (label + " Local move") (T_near (r[3][moved[1]] - r[2][moved[1]]) ([10, 0, 0] * r[4]))
 
 	r = TT_run make #rotate [0, 0, 90] #world
 	local part = TT_moved r
 	local before = for i in part collect r[2][i]
 	local after = for i in part collect r[3][i]
-	TT_check (label + " rotate moves points") (part.count > 0)
-	TT_check (label + " rotate keeps the center") (TT_near (TT_center before) (TT_center after))
+	T_check (label + " rotate moves points") (part.count > 0)
+	T_check (label + " rotate keeps the center") (T_near (TT_center before) (TT_center after))
 
 	r = TT_run make #scale [200, 200, 200] #world
 	part = TT_moved r
 	before = for i in part collect r[2][i]
 	after = for i in part collect r[3][i]
-	TT_check (label + " scale doubles the size") (TT_near (TT_size after) ((TT_size before) * 2))
-	TT_check (label + " scale keeps the center") (TT_near (TT_center before) (TT_center after))
+	T_check (label + " scale doubles the size") (T_near (TT_size after) ((TT_size before) * 2))
+	T_check (label + " scale keeps the center") (T_near (TT_center before) (TT_center after))
 
 	-- along the local X only: in the object's frame the size doubles in X and stays in Y and Z
 	r = TT_run make #scale [200, 100, 100] #local
@@ -201,8 +191,8 @@ global TT_vertChecks = fn f label make =
 	after = for i in part collect (r[3][i] * (inverse r[4]))
 	local sb = TT_size before
 	local sa = TT_size after
-	TT_check (label + " Local scale doubles X") (abs (sa.x - sb.x * 2) < 0.01)
-	TT_check (label + " Local scale keeps Y and Z") (abs (sa.y - sb.y) < 0.01 and abs (sa.z - sb.z) < 0.01)
+	T_check (label + " Local scale doubles X") (abs (sa.x - sb.x * 2) < 0.01)
+	T_check (label + " Local scale keeps Y and Z") (abs (sa.y - sb.y) < 0.01 and abs (sa.z - sb.z) < 0.01)
 
 	-- a cancel puts everything back
 	local made = make 0
@@ -211,7 +201,7 @@ global TT_vertChecks = fn f label make =
 	AlecTypeTransform_preview [10, 0, 0]
 	AlecTypeTransform_preview [0, 20, 0]
 	AlecTypeTransform_end()
-	TT_check (label + " Cancel puts it back") (TT_sameAll (TT_points made[1] made[2]) start)
+	T_check (label + " Cancel puts it back") (TT_sameAll (TT_points made[1] made[2]) start)
 	TT_cleanup 0
 )
 
@@ -220,16 +210,16 @@ global TT_softChecks = fn f label make weights =
 (
 	local r = TT_run make #move [0, 0, 10] #world
 	local moved = TT_moved r
-	TT_check (label + " soft selection moves more than the selection") (moved.count > 1)
+	T_check (label + " soft selection moves more than the selection") (moved.count > 1)
 	local full = for i in moved where (distance r[2][i] r[3][i]) > 9.99 collect i
-	TT_check (label + " the selected vertex moves all of it") (full.count == 1)
+	T_check (label + " the selected vertex moves all of it") (full.count == 1)
 	local partial = for i in moved where (distance r[2][i] r[3][i]) < 9.99 collect i
-	TT_check (label + " the others move less") (partial.count > 0)
+	T_check (label + " the others move less") (partial.count > 0)
 	if weights != undefined do
 	(
 		local ok = true
 		for i in partial where abs ((distance r[2][i] r[3][i]) - 10 * weights[i]) > 0.01 do ok = false
-		TT_check (label + " each moves by Max's weight") ok
+		T_check (label + " each moves by Max's weight") ok
 	)
 )
 
@@ -241,18 +231,18 @@ global TT_gizmoChecks = fn f label obj ctrl =
 	setRefCoordSys #world
 	setCoordCenter #selection
 	local start = TT_gizmoWorld obj ctrl
-	TT_check (label + " begins") ((TT_begin #move) == undefined)
+	T_check (label + " begins") ((TT_begin #move) == undefined)
 	AlecTypeTransform_preview [10, 0, 0]
-	TT_check (label + " World move") (TT_near ((TT_gizmoWorld obj ctrl).row4 - start.row4) [10, 0, 0])
+	T_check (label + " World move") (T_near ((TT_gizmoWorld obj ctrl).row4 - start.row4) [10, 0, 0])
 	AlecTypeTransform_end()
-	TT_check (label + " Cancel puts it back") (TT_near (TT_gizmoWorld obj ctrl).row4 start.row4)
-	if classOf ctrl.value == Point3 then TT_check (label + " does not rotate") ((TT_begin #rotate) != undefined)
+	T_check (label + " Cancel puts it back") (T_near (TT_gizmoWorld obj ctrl).row4 start.row4)
+	if classOf ctrl.value == Point3 then T_check (label + " does not rotate") ((TT_begin #rotate) != undefined)
 	else
 	(
 		TT_begin #rotate
 		AlecTypeTransform_preview [0, 0, 90]
 		local now = TT_gizmoWorld obj ctrl
-		TT_check (label + " rotates about its own origin") (TT_near now.row4 start.row4 and not (TT_near now.row1 start.row1))
+		T_check (label + " rotates about its own origin") (T_near now.row4 start.row4 and not (T_near now.row1 start.row1))
 		AlecTypeTransform_end()
 	)
 )
@@ -296,9 +286,9 @@ for mode in #(#move, #rotate, #scale) do
 	AlecTypeTransform_beginObjects()
 	local_before = TT_n.transform
 	AlecTypeTransform_preview [50, 50, 50]
-	TT_check ("objects " + (mode as string) + " preview changes the object") (TT_n.transform != local_before)
+	T_check ("objects " + (mode as string) + " preview changes the object") (TT_n.transform != local_before)
 	AlecTypeTransform_end()
-	TT_check ("objects " + (mode as string) + " cancel puts it back") (TT_near TT_n.transform.row4 local_before.row4 and TT_near TT_n.transform.row1 local_before.row1 and TT_near TT_n.transform.row2 local_before.row2 and TT_near TT_n.transform.row3 local_before.row3)
+	T_check ("objects " + (mode as string) + " cancel puts it back") (T_near TT_n.transform.row4 local_before.row4 and T_near TT_n.transform.row1 local_before.row1 and T_near TT_n.transform.row2 local_before.row2 and T_near TT_n.transform.row3 local_before.row3)
 )
 TT_cleanup 0
 
@@ -307,16 +297,15 @@ TT_n = TT_makeBox 0
 addModifier TT_n (Edit_Mesh())
 modPanel.setCurrentObject TT_n.modifiers[1]
 subObjectLevel = 1
-TT_check "Edit Mesh is refused" ((TT_begin #move) != undefined)
+T_check "Edit Mesh is refused" ((TT_begin #move) != undefined)
 TT_cleanup 0
 
 TT_n = TT_makeBox 0
 convertToPoly TT_n
 subObjectLevel = 4
 polyop.setFaceSelection TT_n #{}
-TT_check "empty selection is refused" ((TT_begin #move) != undefined)
+T_check "empty selection is refused" ((TT_begin #move) != undefined)
 TT_cleanup 0
 
 setRefCoordSys #local
-format "failures: %\n" TT_failed.count
-for label in TT_failed do format "FAIL %\n" label
+T_end()

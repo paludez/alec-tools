@@ -235,9 +235,7 @@ class DimensionEditCaddy(AlecTools_caddy.Caddy):
         self.tilt.show_value(info["textTilt"])
         for name, field in self.multipliers.items():
             field.show_value(info[name])
-        on = info["on"].split(",")
-        for row in self.style_rows:
-            row.show(info["style"][row.key], row.key in on)
+        dimensionStyleRows.show_values(self.style_rows, info["style"], info["on"].split(","))
 
     def ok(self):
         rt.AlecDimension_editAccept()

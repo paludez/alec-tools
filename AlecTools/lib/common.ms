@@ -11,7 +11,7 @@ _groups = [os.path.join(_tools, _d) for _d in sorted(os.listdir(_tools)) if _d !
 for _p in [rt.AlecTools_path('lib')] + _groups:
     if _p not in sys.path:
         sys.path.append(_p)
-for _m in ('AlecTools_caddy', 'AlecTools_createCaddy', 'smeCursor', 'smeWire'):
+for _m in ('AlecTools_caddy', 'AlecTools_createCaddy', 'dimensionStyleRows', 'smeCursor', 'smeWire'):
     if _m in sys.modules:
         importlib.reload(sys.modules[_m])
 "

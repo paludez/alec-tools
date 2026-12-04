@@ -24,13 +24,14 @@ fn AlecTools_removeSavedMacros =
 )
 
 -- mirrors the Listener to AlecTools.listener.log in the user scripts folder, so what happened before a crash can be read;
--- appended, and restarted when it passes 1 MB
+-- appended, and restarted when it passes 1 MB. A second Max finds it held by the first: it goes on without a log
 fn AlecTools_openLog =
 (
 	local logFile = getDir #userScripts + "/AlecTools.listener.log"
 	closeLog()
 	if doesFileExist logFile and (getFileSize logFile) > 1048576 do deleteFile logFile
-	openLog logFile mode:"a" outputOnly:false
+	try (openLog logFile mode:"a" outputOnly:false)
+	catch (format "Alec Tools: no listener log, another Max holds it (%)\n" (getCurrentException()))
 )
 
 -- purges stale globals and saved macro copies, then fileIn lib/*.ms (shared helpers) and every macro file;

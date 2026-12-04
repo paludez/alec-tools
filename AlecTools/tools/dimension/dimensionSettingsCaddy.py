@@ -1,47 +1,50 @@
 """Dimension - Settings caddy, opened by AlecDimensionSettings_run (tools/dimension/dimensionSettings.ms). It changes a copy of the
-scene's styles held in MAXScript; OK writes it and rebuilds the dimensions whose style changed (AlecDimensionSettings_apply), Cancel
-or closing drops it.
+scene's styles held in MAXScript; the dimensions picked in a viewport show it live. OK (a right click, Enter) writes it and rebuilds
+the dimensions whose style changed (AlecDimensionSettings_apply), Cancel (Esc) or closing drops it.
 """
 
 import json
-import os
 
 from pymxs import runtime as rt
-from PySide6 import QtWidgets
+from PySide6 import QtCore, QtGui, QtWidgets
 
 import AlecTools_caddy
 import dimensionStyleRows
 
 SECTION = "DimensionSettings"
 TITLE = "Dimension - Settings"
-PRESET_NAME = "AlecTools.dimstyles.json"
+WATCH_MS = 50
 
 HELP = "\n".join([
-    "Style: the style whose values are shown below.",
+    "Style: the style whose values are shown below; the one shown at OK is used by new dimensions.",
     "New: a copy of it under a new name; Rename; Delete (its dimensions go to Standard).",
     "    Standard cannot be renamed or deleted.",
+    "Save as default: every style here becomes what a new scene starts with.",
+    "Geometry, Text: the values of the style; Tick thickness is used by Tick ends only;",
+    "    Unit gap: the space between the number and its unit.",
     "Values: type a value or arithmetic + Enter, middle drag = ladder.",
-    "Preset: Save writes every style to " + PRESET_NAME + " in the user scripts folder;",
-    "    Load adds its styles (one of the same name is replaced).",
-    "OK, Enter: keeps the changes and rebuilds the dimensions they touch, one undo step.",
-    "Cancel, Esc, a right click, or the button / shortcut again: drops the changes.",
+    "Left click on a dimension in a viewport: it shows the changes live, its style here;",
+    "    Ctrl + click adds or takes one away, a click on nothing clears them.",
+    "Right click (viewport or caddy), Enter: OK, keeps the changes and rebuilds the",
+    "    dimensions they touch, one undo step.",
+    "Esc, or the button / shortcut again: Cancel, drops the changes.",
 ])
-
-
-def preset_path():
-    return os.path.join(str(rt.getDir(rt.Name("userScripts"))), PRESET_NAME)
 
 
 class DimensionSettingsCaddy(AlecTools_caddy.Caddy):
     # it has text boxes: the macro's shortcut pressed while typing still closes it
     KEY_TOGGLES = True
+    # a right click is OK here (see mousePressEvent)
+    RIGHT_CLICK_CANCELS = False
 
     def __init__(self):
-        self.current = "Standard"
+        shown = list(rt.AlecDimensionSettings_alive())
+        found = rt.AlecDimensionSettings_styleFor(shown[0]) if shown else None
+        # the style of the first picked dimension, else the one new dimensions use
+        self.current = str(found) if found is not None else str(rt.AlecTools_recallSettings("Dimension style", "Standard"))
         self.accepted = False
-        # where Save and Load go (a test points it elsewhere)
-        self.preset = preset_path()
-        super().__init__(SECTION, TITLE, "OK: keep the changes and rebuild the dimensions", "Cancel: drop the changes")
+        self.starting = False
+        super().__init__(SECTION, TITLE, "", "", buttons=False)
 
     def build(self):
         self.setStyleSheet(AlecTools_caddy.STYLE + dimensionStyleRows.EXTRA_STYLE)
@@ -61,19 +64,10 @@ class DimensionSettingsCaddy(AlecTools_caddy.Caddy):
             row.addWidget(b)
             self.buttons[name] = b
         self.add_row("Style", row)
+        self.add_button("", "Save as default", "Every style here becomes what a new scene starts with", self.save_default)
+        self.body.addWidget(dimensionStyleRows.separator())
         holder, self.style_rows = dimensionStyleRows.style_grid(self, None, self.set_value, False)
         self.body.addWidget(holder)
-        presets = QtWidgets.QHBoxLayout()
-        presets.setSpacing(AlecTools_caddy.CHIP_GAP)
-        for name, tip, slot in (("Save preset", "Every style into " + PRESET_NAME, self.save_preset),
-                                ("Load preset", "The styles of " + PRESET_NAME + " into this scene", self.load_preset)):
-            b = QtWidgets.QPushButton(name)
-            b.setToolTip(tip)
-            b.clicked.connect(lambda c, f=slot: f())
-            presets.addWidget(b)
-        holder_row = QtWidgets.QWidget()
-        holder_row.setLayout(presets)
-        self.body.addWidget(holder_row)
         self.result = self.add_result()
         self.add_help(HELP)
         self.fill()
@@ -94,16 +88,24 @@ class DimensionSettingsCaddy(AlecTools_caddy.Caddy):
         self.buttons["Rename"].setEnabled(not standard)
         self.buttons["Delete"].setEnabled(not standard)
         values = json.loads(str(rt.AlecDimensionSettings_values(self.current)))
-        for row in self.style_rows:
-            row.show(values[row.key])
+        dimensionStyleRows.show_values(self.style_rows, values)
+
+    # the copy changed: the picked dimensions show it
+    def changed(self):
+        rt.AlecDimensionSettings_preview()
+        self.fill()
 
     def choose(self, name):
         self.current = name
         self.fill()
 
+    # called from MAXScript: a dimension was clicked in a viewport, its style is shown
+    def show_style(self, name):
+        self.choose(name)
+
     def set_value(self, key, enabled, value):
         rt.AlecDimensionSettings_set(self.current, key, value)
-        self.fill()
+        self.changed()
 
     def say(self, text):
         self.result.setText(text)
@@ -142,33 +144,58 @@ class DimensionSettingsCaddy(AlecTools_caddy.Caddy):
                 return
         rt.AlecDimensionSettings_delete(self.current)
         self.current = "Standard"
-        self.fill()
+        self.changed()
 
-    def save_preset(self):
+    def save_default(self):
         styles = json.loads(str(rt.AlecDimensionSettings_json()))
-        with open(self.preset, "w", encoding="utf-8") as f:
+        with open(str(rt.AlecDimension_defaultsFile), "w", encoding="utf-8") as f:
             json.dump(styles, f, indent=2, ensure_ascii=False, sort_keys=True)
-        self.say("Saved {} style(s) to {}".format(len(styles), PRESET_NAME))
-
-    def load_preset(self):
-        if not os.path.isfile(self.preset):
-            self.say("No preset yet: Save one first")
-            return
-        with open(self.preset, encoding="utf-8") as f:
-            styles = json.load(f)
-        styles = {k: v for k, v in styles.items() if isinstance(v, dict)}
-        rt.AlecDimensionSettings_load(json.dumps(styles, ensure_ascii=False))
-        self.fill()
-        self.say("Loaded {} style(s) from {}".format(len(styles), PRESET_NAME))
+        self.say("{} style(s) saved as the default of new scenes".format(len(styles)))
 
     def ok(self):
         self.accepted = True
         rt.AlecDimensionSettings_apply()
+        rt.AlecTools_rememberSettings("Dimension style", self.current)
         self.close()
 
+    # the viewport tool holds the mouse: it is stopped while the mouse is on the caddy or a dialog or list of it is open, and started
+    # again once the mouse is out with its buttons up
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.tool_timer = QtCore.QTimer(self)
+        self.tool_timer.timeout.connect(self.watch_tool)
+        self.tool_timer.start(WATCH_MS)
+
+    def watch_tool(self):
+        if self.starting:
+            return
+        app = QtWidgets.QApplication
+        if (self.frameGeometry().contains(QtGui.QCursor.pos()) or app.activeModalWidget() is not None
+                or app.activePopupWidget() is not None):
+            rt.AlecDimensionSettings_pause()
+        elif not rt.AlecDimensionSettings_toolOn and rt.AlecDimensionSettings_running and not (
+                AlecTools_caddy.button_down(AlecTools_caddy.VK_LBUTTON) or AlecTools_caddy.button_down(AlecTools_caddy.VK_RBUTTON)):
+            # from its own call: the tool runs until it stops, and the watch goes on meanwhile
+            self.starting = True
+            QtCore.QTimer.singleShot(0, self.start_tool)
+
+    def start_tool(self):
+        self.starting = False
+        if self.isVisible():
+            rt.AlecDimensionSettings_startTool()
+
+    # a right click on an empty part of the caddy is OK (a box keeps its own right click)
+    def mousePressEvent(self, event):
+        if event.button() == QtCore.Qt.RightButton:
+            self.ok()
+            return
+        super().mousePressEvent(event)
+
     def closed(self):
+        self.tool_timer.stop()
         if not self.accepted:
             rt.AlecDimensionSettings_close()
+        rt.AlecDimensionSettings_end()
 
 
 AlecTools_caddy.show(DimensionSettingsCaddy())

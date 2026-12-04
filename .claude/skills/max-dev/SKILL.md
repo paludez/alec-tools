@@ -7,60 +7,66 @@ description: Step-by-step workflow for writing or changing any Alec Tools code f
 
 CLAUDE.md holds the rules (naming, renderers, Esc, lib reuse). This skill is the order of work. Skipping a step here usually costs more time than the step: a guessed property name or an unread pattern section turns into whole debug cycles inside Max.
 
+One task per session. Plan mode only for big tasks.
+
 ## 1. Read before writing
 
 Pick the rows that match the task and read those doc sections first:
 
 | Task touches | Read | Copy as template |
 |---|---|---|
-| any MAXScript at all | `docs/max-verified.md` § MAXScript language (short, always) | — |
-| a caddy (Qt panel with options) | `docs/patterns.md` § Caddy tools, § Caddy help | `tools/create/bbox.ms` + `tools/create/bboxCaddy.py`, or `tools/transform/distribute.ms` + `tools/transform/distributeCaddy.py` |
-| Esc, Cancel, key handling, closing | `docs/patterns.md` § Esc on a caddy — mandatory, no exceptions | — |
-| a popup at the mouse | `docs/patterns.md` § Caddy tools | `tools/transform/typeTransform.ms` + `tools/transform/typeTransformCaddy.py` |
-| picks or clicks in a viewport | `docs/patterns.md` § Viewport tools; `docs/max-verified.md` § Viewport tools and picks | `tools/transform/midBetween.ms` (picks), `tools/measure/measureAngle.ms` (a measuring `tool`) |
-| macros, shortcuts, icons | `docs/patterns.md` § Macros | any `AlecTools/macros/*.mcr` |
-| the toolbar | `docs/patterns.md` § Toolbar | — |
-| materials, maps, lights, render | `docs/max-verified.md` § Materials and maps | `tools/convert/universalConverter.ms` |
-| poly/mesh/spline editing | `docs/max-verified.md` § Edit Poly; cover Editable Poly AND the Edit Poly modifier | — |
-| nodes, bounds, rays, layers | `docs/max-verified.md` § Nodes, bounds and rays | — |
+| any MAXScript at all | `docs/verified/maxscript.md` (always) | — |
+| a caddy (Qt panel with options) | `docs/patterns/caddy.md`, `docs/patterns/caddy-help.md` | `tools/create/bbox.ms` + `tools/create/bboxCaddy.py`, or `tools/transform/distribute.ms` + `tools/transform/distributeCaddy.py` |
+| Esc, Cancel, key handling, closing | `docs/patterns/esc.md` — mandatory, no exceptions | — |
+| a popup at the mouse | `docs/patterns/caddy.md` | `tools/transform/typeTransform.ms` + `tools/transform/typeTransformCaddy.py` |
+| picks or clicks in a viewport | `docs/patterns/viewport.md`, `docs/verified/viewport-picks.md` | `tools/transform/midBetween.ms` (picks), `tools/measure/measureAngle.ms` (a measuring `tool`) |
+| macros, shortcuts, icons | `docs/patterns/macros.md`, `docs/verified/macros.md` | any `AlecTools/macros/*.mcr` |
+| the toolbar | `docs/patterns/toolbar.md` | — |
+| materials, maps, lights, render | `docs/verified/materials.md` (+ `sme.md`, `lights.md`) | `tools/convert/universalConverter.ms` |
+| poly/mesh/spline editing | `docs/verified/edit-poly.md` (+ `splines.md`, `poly-build.md`); cover Editable Poly AND the Edit Poly modifier | — |
+| nodes, bounds, rays, layers | `docs/verified/nodes.md` | — |
 
-Then grep `AlecTools/lib/` for an existing helper before writing one. The lib list in CLAUDE.md is the map; the function you are about to write often exists.
+Other topics: `docs/max-verified.md` and `docs/patterns.md` are indexes of those folders. Read only the files the task needs.
+
+Then grep `AlecTools/lib/` for an existing helper before writing one (`docs/lib-index.md` is the map). Never read a whole file over ~10 KB: grep, then read the range.
 
 ## 2. Verify names in Max — never guess
 
-Any class, property, method or behavior you have not seen in `docs/max-verified.md`, in this repo's code, or in the Autodesk MAXScript docs is unverified. Code written from an unverified name fails inside Max, where every retry is slow — so verify first, in one cheap call.
+Any class, property, method or behavior you have not seen in `docs/verified/`, in this repo's code, or in the Autodesk MAXScript docs is unverified. Verify it first: the docs, then one probe call (§ 3).
 
-- Batch every question into **one** MCP `execute_maxscript` call (or one probe file) that prints labeled lines; one round trip instead of five.
+- Batch every question into **one** `run_python` call (`mx.tools.execute_maxscript(code=...)`, see `max-test`) (or one probe file) that prints labeled lines; one round trip instead of five.
 - Typical probes: `classOf x`, `superClassOf x`, `getPropNames x`, `isProperty x #name`, `showClass "VRay*"`, `hasProperty`, creating the object and reading a default back.
-- A probe that creates scene objects, changes settings or assigns materials must run through the `max-test` skill's runner (it holds the user's scene and works in an empty one). A pure lookup (`showClass`, `classOf` of a new material) may run directly.
+- A probe that creates scene objects, changes settings or assigns materials must run through the `max-test` skill's runner (it refuses unsaved scenes and works in an empty one). A pure lookup (`showClass`, `classOf` of a new material) may run directly.
 - Check the Autodesk online MAXScript docs before concluding something is impossible or asking the user.
-- A newly verified fact that cost real effort goes into `docs/max-verified.md`, in its section, only after it was actually checked in Max.
+- A newly verified fact that cost real effort goes into the matching `docs/verified/*.md` file only after it was actually checked in Max.
 - Renderers: V-Ray and Arnold are not on every machine. Guard with `AlecTools_hasVRay()` / `AlecTools_hasArnold()`, and everything created must work on GPU.
 
-## 3. Probe, then write
+## 3. Probe only a missing fact
+
+Probe only when `docs/verified/`, the repo's code and the Autodesk docs do not answer it: **one** batch per task, before writing. Ask the user with a button before the first use of Max (CLAUDE.md "Testing"); that one yes covers the probe batch and the final test run. Tell them when Max is free: after the probes if a long stretch of writing follows, and after the last run.
 
 For behavior questions ("does `polyop` work on an Edit Poly modifier?", "what does this return on Esc?"), write a small `.ms` snippet to the scratchpad, run it through the `max-test` skill, and read the printed lines. Do this *before* designing the tool around an assumption. Never run experimental code in the user's scene directly.
 
-## 4. Write the tool and its test together
+## 4. Write the test only as big as the change
 
-The test is part of the change, not an afterthought. Rules for the test file are in `.claude/skills/max-test/SKILL.md` § Writing a test — read it before writing the first test of the session. The non-negotiables:
-
-- `tests/<tool>_test.ms`, creates and deletes its own objects, never saves the scene.
-- `PASS <label>` / `FAIL <label>` per check; the last lines are the failure count, then one `FAIL <label>` per failure.
-- Helpers as `global X = fn ...` (MCP runs in global scope).
+- A fix, rename, text or UI change: no test (pyflakes for `.py`).
+- A behavior change: add only the checks for that behavior to the existing test (grep the label, read that range, append).
+- A new tool: a short `tests/<tool>_test.ms`, 10-20 checks, built on `tests/testLib.ms` (`T_check`, `T_near`, `T_end`). Creates and deletes its own objects, never saves the scene. Helpers as `global X = fn ...`.
 - A tool that touches poly/mesh/spline covers both the editable object and the modifier.
 
-## 5. Iterate without waste
+## 5. Run budget
 
-- Run the test through the `max-test` skill. It reloads Alec Tools itself and returns only failures — do not write another log reader or re-read the log.
-- Fix **all** reported failures from one run before re-running; re-run only the one test.
+- Default: **one** test run per task (the probe batch of § 3 is apart), at the end, after all code is written and pyflakes passed: `.tools/python/python.exe -m pyflakes AlecTools`.
+- No run for docs, renames, text, macros/icons/toolbar, or what pyflakes already checks.
+- Fix **all** failures from one run, then rerun only that file. After 2 failed reruns, stop and report to the user.
+- Never run other tools' tests to be safe. `caddyPattern_test` only when `AlecTools_caddy.py` changed.
+- `max-test` reloads Alec Tools and returns only failures: no other log reader, no re-reading the log.
 - A change in `core/` needs a Max restart: stop and tell the user instead of re-running into stale code.
-- For `.py` files, run pyflakes before touching Max: `.tools/python/python.exe -m pyflakes AlecTools`. A syntax error found in Max costs a full round trip; pyflakes finds it in a second.
-- If a test fails on a leftover hidden caddy (an old-class child of the Max window), the cause is an earlier exception between create and show — fix that, don't patch the test.
+- A test failing on a leftover hidden caddy means an exception between create and show: fix that, not the test.
 
 ## 6. Done means
 
-- The test ran via `max-test` with **0 failures** — never claim a tool works before that.
+- If the change needed a test, it ran via `max-test` with **0 failures** — never claim a tool works before that.
 - Anything involving real key presses or mouse (Esc, shortcuts, clicks, drags) additionally gets a short list of hand checks for the user; a passing test does not prove a real key press.
 - Macro is thin (one call into `lib/common.ms`), names follow `AlecTools_` / `Alec<Tool>_`, no empty `try...catch()`, no dead code, everything in English.
 - No commit, no mzp build, no push — those happen only through the user's `/release`.

@@ -1,5 +1,5 @@
 """Run by lib/ctrlKey.ms when a viewport tool with a Ctrl switch starts or ends. A tool does not receive keys and no MAXScript may run
-from a timer (docs/max-verified.md), so a Qt timer that runs only Python reads Ctrl from Windows; when it goes down or up over a Max
+from a timer (docs/verified/esc-timers.md), so a Qt timer that runs only Python reads Ctrl from Windows; when it goes down or up over a Max
 window, it moves the cursor 1 pixel right and, at the next tick, back. Max hands those real moves to the running tool, whose freeMove /
 mouseMove calls AlecTools_ctrlSeen: the switch runs from Max's own mouse handling, without the user having to move the mouse.
 (A mouse move posted to the viewport window was ignored by Max.)

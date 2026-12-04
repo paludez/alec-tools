@@ -6,36 +6,39 @@ from PySide6 import QtGui, QtWidgets
 
 import AlecTools_caddy
 
-# the style values: (key, label, kind, extra, commands that use it); kind: float (extra = (decimals, minimum)),
-# bool, choice (extra = [(label, value)]), font, text, color
+# the style values: (key, label, kind, extra, commands that use it, column); kind: float (extra = (decimals, minimum)),
+# bool, choice (extra = [(label, value)]), font, text, color; column: GEOMETRY or TEXT
 ALL = ("linear", "angle", "radius")
 LINES = ("linear", "angle")
 LENGTHS = ("linear", "radius")
+GEOMETRY = "Geometry"
+TEXT = "Text"
 STYLE_ROWS = [
-    ("scale", "Scale", "float", (2, 0.01), ALL),
-    ("lineThick", "Line thickness", "float", (2, 0.001), ALL),
-    ("endType", "Ends", "choice", [("Arrow", "arrow"), ("Tick", "tick"), ("Dot", "dot"), ("None", "none")], ALL),
-    ("endSize", "End size", "float", (2, 0.01), ALL),
-    ("endThick", "End thickness", "float", (2, 0.001), ALL),
-    ("extOffset", "Ext. offset", "float", (2, 0.0), LINES),
-    ("extBeyond", "Ext. beyond", "float", (2, 0.0), LINES),
-    ("hideExt1", "Hide ext. 1", "bool", None, LINES),
-    ("hideExt2", "Hide ext. 2", "bool", None, LINES),
-    ("lineBeyond", "Line beyond", "float", (2, 0.0), LINES),
-    ("textPos", "Text position", "choice", [("Above", "above"), ("Centered", "centered")], ALL),
-    ("textGap", "Text gap", "float", (2, 0.0), ALL),
-    ("font", "Font", "font", None, ALL),
-    ("textHeight", "Text height", "float", (2, 0.01), ALL),
-    ("widthScale", "Width %", "float", (1, 1.0), ALL),
-    ("kerning", "Kerning", "float", (2, -1000.0), ALL),
-    ("leading", "Leading", "float", (2, -1000.0), ALL),
-    ("units", "Units", "choice", [("mm", "mm"), ("cm", "cm"), ("m", "m")], LENGTHS),
-    ("decimals", "Decimals", "float", (0, 0.0), LENGTHS),
-    ("angleDecimals", "Angle decimals", "float", (0, 0.0), ("angle",)),
-    ("prefixR", "Radius prefix", "text", None, ("radius",)),
-    ("prefixD", "Diameter prefix", "text", None, ("radius",)),
-    ("depth", "Depth", "float", (2, 0.0), ALL),
-    ("color", "Color", "color", None, ALL),
+    ("scale", "Scale", "float", (2, 0.01), ALL, GEOMETRY),
+    ("lineThick", "Line thickness", "float", (2, 0.001), ALL, GEOMETRY),
+    ("endType", "Ends", "choice", [("Arrow", "arrow"), ("Tick", "tick"), ("Dot", "dot"), ("None", "none")], ALL, GEOMETRY),
+    ("endSize", "End size", "float", (2, 0.01), ALL, GEOMETRY),
+    ("endThick", "Tick thickness", "float", (2, 0.001), ALL, GEOMETRY),
+    ("extOffset", "Ext. offset", "float", (2, 0.0), LINES, GEOMETRY),
+    ("extBeyond", "Ext. beyond", "float", (2, 0.0), LINES, GEOMETRY),
+    ("hideExt1", "Hide ext. 1", "bool", None, LINES, GEOMETRY),
+    ("hideExt2", "Hide ext. 2", "bool", None, LINES, GEOMETRY),
+    ("lineBeyond", "Line beyond", "float", (2, 0.0), LINES, GEOMETRY),
+    ("depth", "Depth", "float", (2, 0.0), ALL, GEOMETRY),
+    ("color", "Color", "color", None, ALL, GEOMETRY),
+    ("font", "Font", "font", None, ALL, TEXT),
+    ("textHeight", "Text height", "float", (2, 0.01), ALL, TEXT),
+    ("textPos", "Text position", "choice", [("Above", "above"), ("Below", "below"), ("Centered", "centered")], ALL, TEXT),
+    ("textGap", "Text gap", "float", (2, 0.0), ALL, TEXT),
+    ("widthScale", "Width %", "float", (1, 1.0), ALL, TEXT),
+    ("kerning", "Kerning", "float", (2, -1000.0), ALL, TEXT),
+    ("units", "Units", "choice", [("Max", "max"), ("mm", "mm"), ("cm", "cm"), ("m", "m")], LENGTHS, TEXT),
+    ("unitSuffix", "Unit after", "bool", None, LENGTHS, TEXT),
+    ("unitGap", "Unit gap", "float", (2, 0.0), LENGTHS, TEXT),
+    ("decimals", "Decimals", "float", (0, 0.0), LENGTHS, TEXT),
+    ("angleDecimals", "Angle decimals", "float", (0, 0.0), ("angle",), TEXT),
+    ("prefixR", "Radius prefix", "text", None, ("radius",), TEXT),
+    ("prefixD", "Diameter prefix", "text", None, ("radius",), TEXT),
 ]
 
 EXTRA_STYLE = """
@@ -137,7 +140,20 @@ class StyleRow:
             self.swatch.setStyleSheet("background: {}; color: {};".format(value, text))
 
 
-# the rows of the style values a command uses (all of them for None) in 2 columns: (holder widget, rows)
+# a thin line across (vertical: up and down), the color of the caddy's border
+def separator(vertical=False):
+    line = QtWidgets.QFrame()
+    line.setFrameShape(QtWidgets.QFrame.VLine if vertical else QtWidgets.QFrame.HLine)
+    line.setStyleSheet("color: {border}; background: {border};".format(**AlecTools_caddy.COLORS))
+    if vertical:
+        line.setFixedWidth(1)
+    else:
+        line.setFixedHeight(1)
+    return line
+
+
+# the rows of the style values a command uses (all of them for None): Geometry on the left, Text on the right, each under its
+# heading, a line between them: (holder widget, rows)
 def style_grid(caddy, command, on_change, overridable):
     holder = QtWidgets.QWidget()
     grid = QtWidgets.QGridLayout(holder)
@@ -145,15 +161,27 @@ def style_grid(caddy, command, on_change, overridable):
     grid.setHorizontalSpacing(6)
     grid.setVerticalSpacing(3)
     rows = []
-    specs = [spec[:4] for spec in STYLE_ROWS if command is None or command in spec[4]]
-    height = (len(specs) + 1) // 2
-    for i, spec in enumerate(specs):
-        row = StyleRow(caddy, *spec, on_change, overridable)
-        column = i // height * 2
-        grid.addWidget(row.name, i % height, column)
-        grid.addWidget(row.editor, i % height, column + 1)
-        rows.append(row)
+    for c, column in enumerate((GEOMETRY, TEXT)):
+        heading = QtWidgets.QLabel(column)
+        heading.setObjectName("section")
+        grid.addWidget(heading, 0, c * 3, 1, 2)
+        specs = [spec[:4] for spec in STYLE_ROWS if spec[5] == column and (command is None or command in spec[4])]
+        for i, spec in enumerate(specs):
+            row = StyleRow(caddy, *spec, on_change, overridable)
+            grid.addWidget(row.name, i + 1, c * 3)
+            grid.addWidget(row.editor, i + 1, c * 3 + 1)
+            rows.append(row)
+    grid.addWidget(separator(True), 0, 2, grid.rowCount(), 1)
+    grid.setRowStretch(grid.rowCount(), 1)
     return holder, rows
+
+
+# the values on the rows (on: the keys that are overridden); the tick thickness only counts for ticks
+def show_values(rows, values, on=()):
+    for row in rows:
+        row.show(values[row.key], row.key in on)
+        if row.key == "endThick":
+            row.editor.setEnabled(values["endType"] == "tick")
 
 
 # a combo box of the scene's style names (AlecDimension_styleNames) with current chosen; on_change(name) runs when one is chosen

@@ -2,12 +2,11 @@
 -- Reset / OK / Cancel buttons, the help icon, Enter = OK, right click = Cancel. Esc = Cancel on every caddy, the popups at the mouse,
 -- Max Settings and the toolbar editor too. A left click in a viewport and a running measurement need the user's mouse and are not covered here.
 
-global CP_fails = #()
+global AlecDimension_defaultsFile = getDir #temp + "/AlecDimStyles_none.json"  -- the built-in styles, not the user's defaults
+deleteFile AlecDimension_defaultsFile
 global CP_value = undefined
 global CP_boxes
 fn CP_py code = (CP_value = undefined; python.Execute code; CP_value)
-
-fn CP_check label ok = (format "% %\n" (if ok then "PASS" else "FAIL") label; if not ok do append CP_fails label)
 
 python.Execute "import AlecTools_caddy\nfrom PySide6 import QtCore, QtGui, QtWidgets"
 python.Execute @"
@@ -86,19 +85,19 @@ fn CP_hintTest tl call =
 	clearSelection()
 	AlecTools_closeCaddy()
 	execute call
-	CP_check (tl + " nothing selected: no caddy") (AlecTools_caddyOpen == "")
-	CP_check (tl + " nothing selected: hint shown") ((CP_py "cp_tags()") == 1)
+	T_check (tl + " nothing selected: no caddy") (AlecTools_caddyOpen == "")
+	T_check (tl + " nothing selected: hint shown") ((CP_py "cp_tags()") == 1)
 	CP_py "cp_hide_hint()"
-	CP_check (tl + " hint goes") ((CP_py "cp_tags()") == 0)
+	T_check (tl + " hint goes") ((CP_py "cp_tags()") == 0)
 )
 
 -- the caddy is open: buttons, help, a click on the help icon
 fn CP_commonTest tl section =
 (
-	CP_check (tl + " caddy open") (AlecTools_caddyOpen == section)
-	CP_check (tl + " buttons Reset OK Cancel") ((CP_py "cp_buttons()") == "cancel|ok|reset")
-	CP_check (tl + " help icon") ((CP_py "cp_help()") == 1)
-	CP_check (tl + " help icon click") ((CP_py "cp_click_help()") == true)
+	T_check (tl + " caddy open") (AlecTools_caddyOpen == section)
+	T_check (tl + " buttons Reset OK Cancel") ((CP_py "cp_buttons()") == "cancel|ok|reset")
+	T_check (tl + " help icon") ((CP_py "cp_help()") == 1)
+	T_check (tl + " help icon click") ((CP_py "cp_click_help()") == true)
 )
 
 fileIn (AlecTools_path "tools/create/bbox.ms")
@@ -117,18 +116,18 @@ CP_boxes = for i = 1 to 3 collect Box name:("CP_box" + i as string) pos:[i * 40,
 select CP_boxes
 AlecBBox_open()
 CP_commonTest "BBox" "BBox"
-CP_check "BBox preview cage" ((getNodeByName "BBox") != undefined)
+T_check "BBox preview cage" ((getNodeByName "BBox") != undefined)
 CP_py "cp_right_click()"
-CP_check "BBox right click closes" (AlecTools_caddyOpen == "")
-CP_check "BBox right click removes the preview" ((getNodeByName "BBox") == undefined)
+T_check "BBox right click closes" (AlecTools_caddyOpen == "")
+T_check "BBox right click removes the preview" ((getNodeByName "BBox") == undefined)
 AlecBBox_open()
 CP_py "cp_enter()"
-CP_check "BBox Enter closes" (AlecTools_caddyOpen == "")
-CP_check "BBox Enter keeps the cage" ((getNodeByName "BBox") != undefined)
+T_check "BBox Enter closes" (AlecTools_caddyOpen == "")
+T_check "BBox Enter keeps the cage" ((getNodeByName "BBox") != undefined)
 delete (getNodeByName "BBox")
 AlecBBox_open()
 (python.import "AlecTools_caddy").accept_open()
-CP_check "BBox viewport left click is OK" (AlecTools_caddyOpen == "" and (getNodeByName "BBox") != undefined)
+T_check "BBox viewport left click is OK" (AlecTools_caddyOpen == "" and (getNodeByName "BBox") != undefined)
 delete (getNodeByName "BBox")
 if LayerManager.getLayerFromName "BBox helpers" != undefined do LayerManager.deleteLayerByName "BBox helpers"
 
@@ -138,12 +137,12 @@ CP_boxes[3].pos = [200, 0, 0]
 AlecDistribute_open()
 CP_commonTest "Distribute" "Distribute"
 CP_py "cp_right_click()"
-CP_check "Distribute right click closes" (AlecTools_caddyOpen == "")
-CP_check "Distribute right click puts the objects back" (CP_boxes[3].pos.x == 200 and CP_boxes[2].pos.x == 80)
+T_check "Distribute right click closes" (AlecTools_caddyOpen == "")
+T_check "Distribute right click puts the objects back" (CP_boxes[3].pos.x == 200 and CP_boxes[2].pos.x == 80)
 AlecDistribute_open()
 CP_py "cp_enter()"
-CP_check "Distribute Enter closes" (AlecTools_caddyOpen == "")
-CP_check "Distribute Enter distributes" (abs (CP_boxes[2].pos.x - 120) < 0.01)
+T_check "Distribute Enter closes" (AlecTools_caddyOpen == "")
+T_check "Distribute Enter distributes" (abs (CP_boxes[2].pos.x - 120) < 0.01)
 
 -- Mid Between: the caddy only (the pick loop needs the mouse)
 select CP_boxes
@@ -151,50 +150,50 @@ AlecMidBetween_active = AlecMidBetween_newSession (AlecMidBetween_Settings())
 python.ExecuteFile (AlecTools_path "tools/transform/midBetweenCaddy.py")
 CP_commonTest "MidBetween" "MidBetween"
 CP_py "cp_right_click()"
-CP_check "MidBetween right click closes" (AlecTools_caddyOpen == "" and AlecMidBetween_active == undefined)
+T_check "MidBetween right click closes" (AlecTools_caddyOpen == "" and AlecMidBetween_active == undefined)
 AlecMidBetween_active = AlecMidBetween_newSession (AlecMidBetween_Settings())
 python.ExecuteFile (AlecTools_path "tools/transform/midBetweenCaddy.py")
 CP_py "cp_enter()"
-CP_check "MidBetween Enter closes" (AlecTools_caddyOpen == "" and AlecMidBetween_active == undefined)
+T_check "MidBetween Enter closes" (AlecTools_caddyOpen == "" and AlecMidBetween_active == undefined)
 
 -- Measure Angle: the caddy only (the measurement needs the mouse)
 python.ExecuteFile (AlecTools_path "tools/measure/measureAngleCaddy.py")
 CP_commonTest "MeasureAngle" "MeasureAngle"
-CP_check "MeasureAngle has no Start button" ((CP_py "rt.CP_value = len([b for b in cp_caddy().findChildren(QtWidgets.QPushButton) if b.text() == 'Start'])") == 0)
+T_check "MeasureAngle has no Start button" ((CP_py "rt.CP_value = len([b for b in cp_caddy().findChildren(QtWidgets.QPushButton) if b.text() == 'Start'])") == 0)
 CP_py "cp_right_click()"
-CP_check "MeasureAngle right click closes" (AlecTools_caddyOpen == "")
+T_check "MeasureAngle right click closes" (AlecTools_caddyOpen == "")
 python.ExecuteFile (AlecTools_path "tools/measure/measureAngleCaddy.py")
 CP_py "cp_enter()"
-CP_check "MeasureAngle Enter closes" (AlecTools_caddyOpen == "")
+T_check "MeasureAngle Enter closes" (AlecTools_caddyOpen == "")
 
 -- Esc is Cancel on every caddy, sent to the caddy itself and to a child that has the focus (a real key press is a hand check)
 fn CP_escTest tl section child =
 (
-	CP_check (tl + " caddy open") (AlecTools_caddyOpen == section)
+	T_check (tl + " caddy open") (AlecTools_caddyOpen == section)
 	CP_py ("cp_escape(" + (if child then "True" else "False") + ")")
-	CP_check (tl + " Esc" + (if child then " from a child" else "") + " closes") (AlecTools_caddyOpen == "")
+	T_check (tl + " Esc" + (if child then " from a child" else "") + " closes") (AlecTools_caddyOpen == "")
 )
 
 select CP_boxes
 AlecBBox_open()
 CP_escTest "BBox" "BBox" false
-CP_check "BBox Esc removes the preview" ((getNodeByName "BBox") == undefined)
+T_check "BBox Esc removes the preview" ((getNodeByName "BBox") == undefined)
 AlecBBox_open()
 CP_escTest "BBox" "BBox" true
-CP_check "BBox Esc from a child removes the preview" ((getNodeByName "BBox") == undefined)
+T_check "BBox Esc from a child removes the preview" ((getNodeByName "BBox") == undefined)
 
 CP_boxes[3].pos = [300, 0, 0]
 AlecDistribute_open()
 CP_escTest "Distribute" "Distribute" true
-CP_check "Distribute Esc puts the objects back" (CP_boxes[3].pos.x == 300 and abs (CP_boxes[2].pos.x - 120) < 0.01)
+T_check "Distribute Esc puts the objects back" (CP_boxes[3].pos.x == 300 and abs (CP_boxes[2].pos.x - 120) < 0.01)
 CP_boxes[3].pos = [200, 0, 0]
 
 AlecMidBetween_active = AlecMidBetween_newSession (AlecMidBetween_Settings())
-CP_check "MidBetween pick ended with Esc cancels (pickPoint)" ((AlecMidBetween_outcome AlecMidBetween_active #escape) == #cancel)
-CP_check "MidBetween pick ended with Esc cancels (pickObject)" ((AlecMidBetween_outcome AlecMidBetween_active undefined) == #cancel)
+T_check "MidBetween pick ended with Esc cancels (pickPoint)" ((AlecMidBetween_outcome AlecMidBetween_active #escape) == #cancel)
+T_check "MidBetween pick ended with Esc cancels (pickObject)" ((AlecMidBetween_outcome AlecMidBetween_active undefined) == #cancel)
 python.ExecuteFile (AlecTools_path "tools/transform/midBetweenCaddy.py")
 CP_escTest "MidBetween" "MidBetween" false
-CP_check "MidBetween Esc ends the session" (AlecMidBetween_active == undefined)
+T_check "MidBetween Esc ends the session" (AlecMidBetween_active == undefined)
 
 python.ExecuteFile (AlecTools_path "tools/measure/measureAngleCaddy.py")
 CP_escTest "MeasureAngle" "MeasureAngle" true
@@ -218,24 +217,24 @@ for mode in #(#move, #rotate, #scale) do
 	local before = CP_boxes[1].transform
 	AlecTypeTransform_run mode
 	AlecTypeTransform_preview [50, 50, 50]
-	CP_check ((AlecTypeTransform_name()) + " preview changes the selection") (CP_boxes[1].transform != before)
+	T_check ((AlecTypeTransform_name()) + " preview changes the selection") (CP_boxes[1].transform != before)
 	CP_escTest (AlecTypeTransform_name()) (AlecTypeTransform_name()) true
-	CP_check ((AlecTypeTransform_name()) + " Esc puts the selection back") (CP_boxes[1].transform == before)
+	T_check ((AlecTypeTransform_name()) + " Esc puts the selection back") (CP_boxes[1].transform == before)
 )
 
 select CP_boxes
 AlecBBox_open()
-CP_check "BBox key watcher runs" ((CP_py "rt.CP_value = cp_caddy().key_timer.isActive()") == true)
+T_check "BBox key watcher runs" ((CP_py "rt.CP_value = cp_caddy().key_timer.isActive()") == true)
 AlecTools_showPickTag "CP pick"
-CP_check "pick tag is seen (Esc then belongs to the pick)" ((CP_py "rt.CP_value = AlecTools_caddy.pick_tag_shown()") == true)
+T_check "pick tag is seen (Esc then belongs to the pick)" ((CP_py "rt.CP_value = AlecTools_caddy.pick_tag_shown()") == true)
 AlecTools_hidePickTag()
-CP_check "pick tag gone" ((CP_py "rt.CP_value = AlecTools_caddy.pick_tag_shown()") == false)
+T_check "pick tag gone" ((CP_py "rt.CP_value = AlecTools_caddy.pick_tag_shown()") == false)
 CP_py "cp_escape_watched()"
-CP_check "BBox Esc seen by the key watcher closes" (AlecTools_caddyOpen == "" and (getNodeByName "BBox") == undefined)
+T_check "BBox Esc seen by the key watcher closes" (AlecTools_caddyOpen == "" and (getNodeByName "BBox") == undefined)
 
 fileIn (AlecTools_path "tools/scene/moveToLayer.ms")
 AlecMoveToLayer_run()
-CP_check "Move to Layer opens" ((CP_py "cp_layer_popup()") == 1)
+T_check "Move to Layer opens" ((CP_py "cp_layer_popup()") == 1)
 
 python.ExecuteFile (AlecTools_path "tools/transform/transformPopup.py")
 CP_escTest "Transform Popup" "Transform Popup" true
@@ -297,27 +296,27 @@ fn CP_realRun label runFn callback =
 	local err = try (runFn(); "") catch (getCurrentException())
 	python.Execute "cp_timer.stop()"
 	CP_driver = undefined
-	CP_check (label + " real run returns without an error " + err) (err == "")
-	CP_check (label + " real run: tool restarted once, ended") (CP_step >= 2)
-	CP_check (label + " real run: caddy closed") (AlecTools_caddyOpen == "")
+	T_check (label + " real run returns without an error " + err) (err == "")
+	T_check (label + " real run: tool restarted once, ended") (CP_step >= 2)
+	T_check (label + " real run: caddy closed") (AlecTools_caddyOpen == "")
 )
 
 select CP_boxes
 CP_realRun "BBox" AlecBBox_run CP_onClickTool
-CP_check "BBox real run: left click kept the cage" ((getNodeByName "BBox") != undefined)
+T_check "BBox real run: left click kept the cage" ((getNodeByName "BBox") != undefined)
 if (getNodeByName "BBox") != undefined do delete (getNodeByName "BBox")
 if LayerManager.getLayerFromName "BBox helpers" != undefined do LayerManager.deleteLayerByName "BBox helpers"
 
 CP_boxes[3].pos = [200, 0, 0]
 select CP_boxes
 CP_realRun "Distribute" AlecDistribute_run CP_onClickTool
-CP_check "Distribute real run: left click distributed" (abs (CP_boxes[2].pos.x - 120) < 0.01)
+T_check "Distribute real run: left click distributed" (abs (CP_boxes[2].pos.x - 120) < 0.01)
 
 clearSelection()
 CP_realRun "MeasureAngle" AlecMeasureAngle_run CP_onMeasure
-CP_check "MeasureAngle real run: restarted in Faces mode" (CP_mode == "faces")
+T_check "MeasureAngle real run: restarted in Faces mode" (CP_mode == "faces")
 
--- the dimension caddies: create (Reset OK Cancel), edit and Settings (OK Cancel); Esc cancels each, Enter keeps Settings
+-- the dimension caddies: create (Reset OK Cancel), edit (OK Cancel), Settings (none); Esc cancels each, Enter keeps Settings
 fileIn (AlecTools_path "tools/dimension/dimensionSettings.ms")
 fileIn (AlecTools_path "tools/dimension/dimension.ms")
 AlecDimension_kind = #linear
@@ -332,30 +331,29 @@ for child in #(true, false) do
 (
 	AlecDimension_editOpen #(CP_dim)
 	python.ExecuteFile (AlecTools_path "tools/dimension/dimensionCaddy.py")
-	CP_check "Dimension edit buttons OK Cancel, help" ((CP_py "cp_buttons()") == "cancel|ok" and (CP_py "cp_help()") == 1)
+	T_check "Dimension edit buttons OK Cancel, help" ((CP_py "cp_buttons()") == "cancel|ok" and (CP_py "cp_help()") == 1)
 	AlecDimension_editSet "textMult" 2.0
 	CP_escTest "Dimension edit" "DimensionLinear" child
-	CP_check "Dimension edit Esc puts it back" ((AlecDimension_data CP_dim).textMult == 1.0 and AlecDimension_session == undefined)
+	T_check "Dimension edit Esc puts it back" ((AlecDimension_data CP_dim).textMult == 1.0 and AlecDimension_session == undefined)
 )
 
 for child in #(true, false) do
 (
 	AlecDimensionSettings_open()
 	python.ExecuteFile (AlecTools_path "tools/dimension/dimensionSettingsCaddy.py")
-	CP_check "Dimension Settings buttons OK Cancel, help" ((CP_py "cp_buttons()") == "cancel|ok" and (CP_py "cp_help()") == 1)
+	T_check "Dimension Settings no OK Cancel, help" ((CP_py "cp_buttons()") == "" and (CP_py "cp_help()") == 1)
 	AlecDimensionSettings_set "Standard" "endSize" 9.0
 	CP_escTest "Dimension Settings" "DimensionSettings" child
-	CP_check "Dimension Settings Esc drops the changes" (AlecDimensionSettings_styles == undefined and (AlecDimension_styles())["Standard"]["endSize"] == 3.0)
+	T_check "Dimension Settings Esc drops the changes" (AlecDimensionSettings_styles == undefined and (AlecDimension_styles())["Standard"]["endSize"] == 3.0)
 )
 AlecDimensionSettings_open()
 python.ExecuteFile (AlecTools_path "tools/dimension/dimensionSettingsCaddy.py")
 AlecDimensionSettings_set "Standard" "endSize" 9.0
 CP_py "cp_enter()"
-CP_check "Dimension Settings Enter keeps" (AlecTools_caddyOpen == "" and (AlecDimension_styles())["Standard"]["endSize"] == 9.0)
+T_check "Dimension Settings Enter keeps" (AlecTools_caddyOpen == "" and (AlecDimension_styles())["Standard"]["endSize"] == 9.0)
 delete (for o in objects where AlecDimension_data o != undefined or isProperty o #alecDimStyles collect o)
 
 delete CP_boxes
 AlecTools_closeCaddy()
-CP_check "escapeEnable is still off" (escapeEnable == false)
-format "failures: %\n" CP_fails.count
-for f in CP_fails do format "FAIL %\n" f
+T_check "escapeEnable is still off" (escapeEnable == false)
+T_end()

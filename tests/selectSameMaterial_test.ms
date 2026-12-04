@@ -2,14 +2,6 @@
 
 fileIn (AlecTools_path "tools/material/selectSameMaterial.ms")
 
-global SSM_failed = #()
-
-fn SSM_check label ok =
-(
-	if ok then format "PASS %\n" label
-	else (format "FAIL %\n" label; append SSM_failed label)
-)
-
 fn SSM_box mat =
 (
 	local b = Box()
@@ -46,39 +38,39 @@ fn SSM_run =
 	-- a plain material: only the objects with exactly that material
 	select aBox
 	AlecSelectSameMaterial_run()
-	SSM_check "plain: both users of A" (SSM_sameSet (selection as array) #(aBox, aBox2))
+	T_check "plain: both users of A" (SSM_sameSet (selection as array) #(aBox, aBox2))
 
 	-- a multi material: itself and every sub-material, nested ones too
 	select multiBox
 	AlecSelectSameMaterial_run()
-	SSM_check "multi: multi, A, C, D users" (SSM_sameSet (selection as array) #(multiBox, aBox, aBox2, cBox, dBox))
-	SSM_check "multi: B user left out" (not (isValidNode bBox and bBox.isSelected))
+	T_check "multi: multi, A, C, D users" (SSM_sameSet (selection as array) #(multiBox, aBox, aBox2, cBox, dBox))
+	T_check "multi: B user left out" (not (isValidNode bBox and bBox.isSelected))
 
 	-- the first object of the selection decides (selection[1]), the others are replaced
 	select #(multiBox, bBox)
 	AlecSelectSameMaterial_run()
-	SSM_check "first selected decides" (SSM_sameSet (selection as array) #(multiBox, aBox, aBox2, cBox, dBox))
+	T_check "first selected decides" (SSM_sameSet (selection as array) #(multiBox, aBox, aBox2, cBox, dBox))
 
 	-- a sub-material alone does not pull in its parent
 	select cBox
 	AlecSelectSameMaterial_run()
-	SSM_check "sub-material alone: only C users" (SSM_sameSet (selection as array) #(cBox))
+	T_check "sub-material alone: only C users" (SSM_sameSet (selection as array) #(cBox))
 
 	-- no material: the selection stays as it was
 	select noneBox
 	AlecSelectSameMaterial_run()
-	SSM_check "no material: selection unchanged" (SSM_sameSet (selection as array) #(noneBox))
+	T_check "no material: selection unchanged" (SSM_sameSet (selection as array) #(noneBox))
 
 	-- nothing selected: nothing happens, no error
 	clearSelection()
 	AlecSelectSameMaterial_run()
-	SSM_check "empty selection: stays empty" (selection.count == 0)
+	T_check "empty selection: stays empty" (selection.count == 0)
 
 	-- hidden objects are not selected by Max
 	aBox2.isHidden = true
 	select aBox
 	AlecSelectSameMaterial_run()
-	SSM_check "hidden user not selected" (SSM_sameSet (selection as array) #(aBox))
+	T_check "hidden user not selected" (SSM_sameSet (selection as array) #(aBox))
 	aBox2.isHidden = false
 
 	-- V-Ray blend material
@@ -94,14 +86,13 @@ fn SSM_run =
 		local vBBox = SSM_box vB
 		select blendBox
 		AlecSelectSameMaterial_run()
-		SSM_check "VRayBlendMtl: blend, base and coat users" (SSM_sameSet (selection as array) #(blendBox, vABox, vBBox))
+		T_check "VRayBlendMtl: blend, base and coat users" (SSM_sameSet (selection as array) #(blendBox, vABox, vBBox))
 		delete #(blendBox, vABox, vBBox)
 	)
 
 	delete #(multiBox, aBox, aBox2, cBox, dBox, bBox, noneBox)
 
-	format "FAILED: %\n" SSM_failed.count
-	for label in SSM_failed do format "FAIL %\n" label
+	T_end()
 )
 
 SSM_run()

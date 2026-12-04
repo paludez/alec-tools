@@ -3,10 +3,7 @@
 -- is started while Create Box runs (a timer in place of the mouse). The mouse itself is a hand check.
 -- The UCS, the Create settings and the Sphere segments of this session are put back at the end.
 
-global CS_fails = #()
 global CS_value = undefined
-global CS_check = fn check label ok = (format "% %\n" (if ok then "PASS" else "FAIL") label; if not ok do append CS_fails label)
-global CS_near = fn near a b = distance a b < 0.01
 global CS_py = fn py code = (CS_value = undefined; python.Execute code; CS_value)
 global CS_bounds = fn bounds n = nodeGetBoundingBox n (matrix3 1)
 global CS_screen = fn screen p = (gw.setTransform (matrix3 1); local s = gw.wTransPoint p; [s.x, s.y])
@@ -38,7 +35,7 @@ cs_timer.setInterval(100)
 cs_timer.timeout.connect(lambda: rt.CS_tick())
 "
 
-CS_check "macro icon exists" ((CS_py "cs_icon()") == true)
+T_check "macro icon exists" ((CS_py "cs_icon()") == true)
 
 AlecTools_createShapes = AlecCreateCylinder_shapes()
 AlecTools_createShape = AlecTools_createShapes[2]
@@ -50,29 +47,29 @@ AlecTools_createReset()
 global CS_frame = transMatrix [10, 20, 0]
 global CS_s = AlecTools_createMake CS_frame [10, 0, 0]
 global CS_bb = CS_bounds CS_s
-CS_check "make: a Sphere, radius" (classOf CS_s == Sphere and CS_s.radius == 10)
-CS_check "make bottom: on the plane, pivot at the bottom" (CS_near CS_bb[1] [0, 10, 0] and CS_near CS_bb[2] [20, 30, 20] and CS_near CS_s.pos [10, 20, 0])
+T_check "make: a Sphere, radius" (classOf CS_s == Sphere and CS_s.radius == 10)
+T_check "make bottom: on the plane, pivot at the bottom" (T_near CS_bb[1] [0, 10, 0] and T_near CS_bb[2] [20, 30, 20] and T_near CS_s.pos [10, 20, 0])
 delete CS_s
 AlecTools_createPivot = [0.5, 0.5, 0.5]
 CS_s = AlecTools_createMake CS_frame [10, 0, 0]
 CS_bb = CS_bounds CS_s
-CS_check "make center: around the origin" (CS_near CS_bb[1] [0, 10, -10] and CS_near CS_bb[2] [20, 30, 10] and CS_near CS_s.pos [10, 20, 0])
+T_check "make center: around the origin" (T_near CS_bb[1] [0, 10, -10] and T_near CS_bb[2] [20, 30, 10] and T_near CS_s.pos [10, 20, 0])
 delete CS_s
 AlecTools_createPivot = [1, 0.5, 0.5]
 CS_s = AlecTools_createMake CS_frame [10, 0, 0]
 CS_bb = CS_bounds CS_s
-CS_check "make +X side: sphere on the -X side" (CS_near CS_bb[1] [-10, 10, -10] and CS_near CS_bb[2] [10, 30, 10] and CS_near CS_s.pos [10, 20, 0])
+T_check "make +X side: sphere on the -X side" (T_near CS_bb[1] [-10, 10, -10] and T_near CS_bb[2] [10, 30, 10] and T_near CS_s.pos [10, 20, 0])
 delete CS_s
 AlecTools_createPivot = [0.5, 0.5, 0]
 AlecTools_createHalf = true
 CS_s = AlecTools_createMake CS_frame [10, 0, 0]
 CS_bb = CS_bounds CS_s
-CS_check "make hemisphere: the half above the plane" (CS_s.hemisphere == 0.5 and CS_near CS_bb[1] [0, 10, 0] and CS_near CS_bb[2] [20, 30, 10] and CS_near CS_s.pos [10, 20, 0])
+T_check "make hemisphere: the half above the plane" (CS_s.hemisphere == 0.5 and T_near CS_bb[1] [0, 10, 0] and T_near CS_bb[2] [20, 30, 10] and T_near CS_s.pos [10, 20, 0])
 delete CS_s
 AlecTools_createHalf = false
 AlecCreateSphere_segs = #(12)
 CS_s = AlecTools_createMake CS_frame [10, 0, 0]
-CS_check "make: segments" (CS_s.segs == 12)
+T_check "make: segments" (CS_s.segs == 12)
 delete CS_s
 AlecCreateSphere_segs = #(32)
 
@@ -83,9 +80,9 @@ global CS_count = objects.count
 global CS_lines = #()
 AlecTools_createClick [0, 0] [0, 0, 0] true
 AlecTools_createTrack [0, 0] [6, 8, 0] true
-CS_check "radius from the mouse" (CS_near (AlecTools_createSizeNow()) [10, 0, 0])
+T_check "radius from the mouse" (T_near (AlecTools_createSizeNow()) [10, 0, 0])
 AlecTools_createClick [0, 0] [6, 8, 0] true
-CS_check "radius: defined, no sphere yet" (AlecTools_createStep == #defined and objects.count == CS_count)
+T_check "radius: defined, no sphere yet" (AlecTools_createStep == #defined and objects.count == CS_count)
 for frac in #([0.5, 0.5, 0], [0.5, 0.5, 1], [0.5, 0.5, 0.5], [1, 0.5, 0.5]) do
 (
 	AlecTools_createPivot = frac
@@ -93,29 +90,29 @@ for frac in #([0.5, 0.5, 0], [0.5, 0.5, 1], [0.5, 0.5, 0.5], [1, 0.5, 0.5]) do
 	local c = AlecTools_createPivotAt [0.5, 0.5, 0.5] [10, 0, 0]
 	local flat = for l in lines where abs l[1].z < 0.01 and abs l[2].z < 0.01 collect l
 	local inside = for l in lines where distance [l[1].x, l[1].y, 0] [c.x, c.y, 0] < 10.01 collect l
-	CS_check ("hatched circle on the plane, under the center, pivot " + frac as string) (lines.count > 0 and flat.count == lines.count and inside.count == lines.count)
+	T_check ("hatched circle on the plane, under the center, pivot " + frac as string) (lines.count > 0 and flat.count == lines.count and inside.count == lines.count)
 )
 -- a hemisphere centered on the plane is cut half way up: its hatched circle is that section, not the full radius
 AlecTools_createHalf = true
 AlecTools_createPivot = [0.5, 0.5, 0.5]
 CS_lines = CS_hatch()
-CS_check "hemisphere, pivot C: hatched circle is the section" (CS_lines.count > 0 and \
+T_check "hemisphere, pivot C: hatched circle is the section" (CS_lines.count > 0 and \
 	(for l in CS_lines where distance [l[1].x, l[1].y, 0] [0, 0, 0] > (sqrt 75.0) + 0.01 collect l).count == 0 and \
 	(for l in CS_lines where distance [l[1].x, l[1].y, 0] [0, 0, 0] > 8 collect l).count > 0)
 AlecTools_createHalf = false
 AlecTools_createPivot = [0.5, 0.5, 0]
 AlecTools_createSetPivot 3
 AlecTools_createTrack (CS_screen [0, 0, 20]) [0, 0, 0] false
-CS_check "V: the top under the mouse" (AlecTools_createHoverPivot == [0.5, 0.5, 1])
+T_check "V: the top under the mouse" (AlecTools_createHoverPivot == [0.5, 0.5, 1])
 AlecTools_createClick (CS_screen [0, 0, 20]) [0, 0, 0] false
-CS_check "V: top picked, the sphere stays and A moves to its top" (AlecTools_createPivot == [0.5, 0.5, 1] and CS_near AlecTools_createFrame.row4 [0, 0, 20] and CS_near (AlecTools_createPivotAt [0.5, 0.5, 0.5] [10, 0, 0]) [0, 0, -10])
+T_check "V: top picked, the sphere stays and A moves to its top" (AlecTools_createPivot == [0.5, 0.5, 1] and T_near AlecTools_createFrame.row4 [0, 0, 20] and T_near (AlecTools_createPivotAt [0.5, 0.5, 0.5] [10, 0, 0]) [0, 0, -10])
 AlecTools_createEnter()
 global CS_made = selection[1]
-CS_check "Enter: Sphere made, tool ends" (objects.count == CS_count + 1 and CS_made != undefined and classOf CS_made == Sphere and not AlecTools_createRunning)
+T_check "Enter: Sphere made, tool ends" (objects.count == CS_count + 1 and CS_made != undefined and classOf CS_made == Sphere and not AlecTools_createRunning)
 if CS_made != undefined do
 (
 	CS_bb = CS_bounds CS_made
-	CS_check "sphere stayed on the plane, pivot on top" (CS_made.radius == 10 and CS_near CS_made.pos [0, 0, 20] and CS_near CS_bb[1] [-10, -10, 0] and CS_near CS_bb[2] [10, 10, 20])
+	T_check "sphere stayed on the plane, pivot on top" (CS_made.radius == 10 and T_near CS_made.pos [0, 0, 20] and T_near CS_bb[1] [-10, -10, 0] and T_near CS_bb[2] [10, 10, 20])
 	delete CS_made
 )
 
@@ -125,13 +122,13 @@ AlecTools_createRunning = true
 AlecTools_createMeasure 2
 AlecTools_createClick [0, 0] [0, 0, 0] true
 AlecTools_createClick [0, 0] [0, 12, 0] true
-CS_check "Alt+Y: the distance is the radius" (AlecTools_createTyped[1] == 12)
+T_check "Alt+Y: the distance is the radius" (AlecTools_createTyped[1] == 12)
 AlecTools_createClick [0, 0] [0, 0, 0] true
 AlecTools_createToggleHalf()
 AlecTools_createClick [0, 0] [1, 0, 0] true
 AlecTools_createEnter()
 CS_made = selection[1]
-CS_check "H: hemisphere of the typed radius" (CS_made != undefined and CS_made.radius == 12 and CS_made.hemisphere == 0.5)
+T_check "H: hemisphere of the typed radius" (CS_made != undefined and CS_made.radius == 12 and CS_made.hemisphere == 0.5)
 if CS_made != undefined do delete CS_made
 
 -- diameter mode: the sphere's hatched circle spans A and the second click; bottom pivot: it stands on the circle's middle
@@ -142,16 +139,16 @@ AlecTools_createRunning = true
 AlecTools_createClick [0, 0] [0, 0, 0] true
 AlecTools_createTrack [0, 0] [0, 8, 0] true
 CS_lines = CS_hatch()
-CS_check "diameter: radius 4, hatched circle between the clicks" (CS_near (AlecTools_createSizeNow()) [4, 0, 0] and CS_lines.count > 0 and \
+T_check "diameter: radius 4, hatched circle between the clicks" (T_near (AlecTools_createSizeNow()) [4, 0, 0] and CS_lines.count > 0 and \
 	(for l in CS_lines where distance l[1] [0, 4, 0] < 4.01 and distance l[2] [0, 4, 0] < 4.01 collect l).count == CS_lines.count)
 AlecTools_createClick [0, 0] [0, 8, 0] true
 AlecTools_createEnter()
 CS_made = selection[1]
-CS_check "diameter: sphere made" (CS_made != undefined and CS_made.radius == 4 and CS_near CS_made.pos [0, 4, 0])
+T_check "diameter: sphere made" (CS_made != undefined and CS_made.radius == 4 and T_near CS_made.pos [0, 4, 0])
 if CS_made != undefined do
 (
 	CS_bb = CS_bounds CS_made
-	CS_check "diameter: on the plane" (CS_near CS_bb[1] [-4, 0, 0] and CS_near CS_bb[2] [4, 8, 8])
+	T_check "diameter: on the plane" (T_near CS_bb[1] [-4, 0, 0] and T_near CS_bb[2] [4, 8, 8])
 	delete CS_made
 )
 AlecTools_createReset()
@@ -159,7 +156,7 @@ AlecTools_createRunning = true
 AlecTools_createMeasure 1
 AlecTools_createClick [0, 0] [0, 0, 0] true
 AlecTools_createClick [0, 0] [12, 0, 0] true
-CS_check "diameter mode, Alt+X: the box is the distance, the radius half" (AlecTools_createTyped[1] == 12 and CS_near (AlecTools_createSizeNow()) [6, 0, 0])
+T_check "diameter mode, Alt+X: the box is the distance, the radius half" (AlecTools_createTyped[1] == 12 and T_near (AlecTools_createSizeNow()) [6, 0, 0])
 AlecTools_createRightClick()
 AlecTools_createOptions.diameter = false
 AlecTools_createOptions.baseMode = #center
@@ -168,17 +165,17 @@ AlecTools_createOptions.baseMode = #center
 AlecTools_createReset()
 AlecTools_runPython "create/createCylinderCaddy.py"
 AlecTools_createRunning = true
-CS_check "caddy open" (AlecTools_caddyOpen == "CreateCylinder")
-CS_check "caddy: 1 size box, 1 segment box, H and no W" ((CS_py "c = cs_caddy(); rt.CS_value = len(c.lines) == 2 and 'H' in c.chips and 'W' not in c.chips and c.lines[1].text() == '32'") == true)
+T_check "caddy open" (AlecTools_caddyOpen == "CreateCylinder")
+T_check "caddy: 1 size box, 1 segment box, H and no W" ((CS_py "c = cs_caddy(); rt.CS_value = len(c.lines) == 2 and 'H' in c.chips and 'W' not in c.chips and c.lines[1].text() == '32'") == true)
 CS_py "cs_key(QtCore.Qt.Key_7, '7')"
-CS_check "typed 7 in R" (AlecTools_createTyped[1] == 7)
+T_check "typed 7 in R" (AlecTools_createTyped[1] == 7)
 CS_py "cs_key(QtCore.Qt.Key_O, 'o')"
-CS_check "O: the box is the diameter, 14" (AlecTools_createTyped[1] == 14 and (CS_py "c = cs_caddy(); rt.CS_value = c.lines[0].text() == '14' and c.letters[0][0].text() == 'D'") == true)
+T_check "O: the box is the diameter, 14" (AlecTools_createTyped[1] == 14 and (CS_py "c = cs_caddy(); rt.CS_value = c.lines[0].text() == '14' and c.letters[0][0].text() == 'D'") == true)
 CS_py "cs_key(QtCore.Qt.Key_O, 'o')"
 CS_py "cs_key(QtCore.Qt.Key_H, 'h')"
-CS_check "H: half, its chip lit" (AlecTools_createHalf and (CS_py "rt.CS_value = cs_caddy().chips['H'].isChecked()") == true)
+T_check "H: half, its chip lit" (AlecTools_createHalf and (CS_py "rt.CS_value = cs_caddy().chips['H'].isChecked()") == true)
 CS_py "cs_key(QtCore.Qt.Key_Escape, '')"
-CS_check "Esc closes, no sphere" (AlecTools_caddyOpen == "" and AlecTools_createRunning == false and objects.count == CS_count)
+T_check "Esc closes, no sphere" (AlecTools_caddyOpen == "" and AlecTools_createRunning == false and objects.count == CS_count)
 
 -- a real run: Create Box runs, Create Sphere is started from inside it (as its macro would be), the box is cancelled and the sphere
 -- tool starts; its A and radius are clicked, Enter makes it
@@ -206,10 +203,10 @@ python.Execute "cs_timer.start()"
 global CS_err = try (AlecCreateBox_run(); "") catch (getCurrentException())
 python.Execute "cs_timer.stop()"
 CS_driver = undefined
-CS_check ("switch run returns without an error " + CS_err) (CS_err == "")
+T_check ("switch run returns without an error " + CS_err) (CS_err == "")
 CS_made = selection[1]
-CS_check "switch run: one sphere made, no box" (objects.count == CS_count + 1 and CS_made != undefined and classOf CS_made == Sphere and CS_made.radius == 5)
-CS_check "switch run: caddy closed, tool ended" (AlecTools_caddyOpen == "" and not AlecTools_createToolOn and not AlecTools_createRunning and not AlecTools_createLooping)
+T_check "switch run: one sphere made, no box" (objects.count == CS_count + 1 and CS_made != undefined and classOf CS_made == Sphere and CS_made.radius == 5)
+T_check "switch run: caddy closed, tool ended" (AlecTools_caddyOpen == "" and not AlecTools_createToolOn and not AlecTools_createRunning and not AlecTools_createLooping)
 if CS_made != undefined do delete CS_made
 
 AlecTools_closeCaddy()
@@ -217,5 +214,4 @@ AlecTools_createUcs = CS_saved[1]
 AlecTools_createOptions = CS_saved[2]
 AlecTools_rememberSettings "Create" CS_saved[2]
 AlecCreateSphere_segs = CS_saved[3]
-format "failures: %\n" CS_fails.count
-for f in CS_fails do format "FAIL %\n" f
+T_end()
