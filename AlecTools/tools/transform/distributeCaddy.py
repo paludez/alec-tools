@@ -68,7 +68,7 @@ class DistributeCaddy(AlecTools_caddy.Caddy):
         self.align_reference = self.add_choice("Align to", POINTS, s.alignReference, 4, self.store)
         self.blend = self.add_toggle("", "Blend rotations: lowest > anchor > highest", s.blend, self.store)
         self.dims = self.add_toggle("", "Show dimensions in the viewports", s.showDims, self.store)
-        self.add_footer_button("reset", "Reset", "Back to the defaults", self.reset)
+        self.add_reset("Reset: back to the defaults", self.reset)
         self.add_help(HELP)
         self.show_state()
 

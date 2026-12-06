@@ -14,3 +14,6 @@
 - A `for ... collect` that uses a function parameter, written inside a nested `( )` block with its own `local`, stopped with "Bad free thunk local member index when accessing local: s"; the same collect in a small function of its own worked (2026-11-29).
 - `theHold.getUndoNames()` is empty in an MCP call (undo is off there), so undo steps cannot be checked through MCP.
 - `move` and `value` are read-only names for a function (`value` as a parameter is fine); a parameter or function called `move` stops with "Cannot assign to read-only variable: move". A parameter called `name` shadows the class, so `name as name` fails (2026-11-30).
+- A function that calls another defined only in a file loaded after it gets "Call needs function or class, got: undefined": the name is bound when the caller compiles. lib/*.ms load in name order, so a lib file is named to load after what it calls and before what calls it (`objectSnap.ms` after `nodes.ms`, before `overlay.ms`) (2026-12-06).
+- `at` and `on` are reserved words: a keyword parameter `at:` gives "Syntax error: at ==, expected "time" or "level"" when loading (2026-12-06).
+- `from` is a reserved word: `local from = ...` stops with "Syntax error: at from, expected name" when the file loads (2026-12-07).

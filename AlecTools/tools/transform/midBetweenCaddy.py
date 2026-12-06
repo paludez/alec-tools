@@ -73,7 +73,7 @@ class MidBetweenCaddy(AlecTools_caddy.Caddy):
         for axis, button in zip("XYZ", self.axes):
             button.setToolTip("Move along world {}: pressed = yes".format(axis))
         self.add_button("", "Clear points", "Drop the points picked so far; the picking goes on from nothing.", self.clear)
-        self.add_footer_button("reset", "Reset", "Back to the defaults", self.reset)
+        self.add_reset("Reset: back to the defaults", self.reset)
         self.add_help(HELP)
 
     def store(self):

@@ -11,7 +11,7 @@ global CS_screen = fn screen p = (gw.setTransform (matrix3 1); local s = gw.wTra
 global CS_hatch = fn hatch = for l in (AlecTools_createBuildOverlay()).lines where l.count > 2 and l[3] == AlecTools_hatchColor collect l
 
 fileIn (AlecTools_path "tools/create/createCylinder.ms")
-global CS_saved = #(AlecTools_createUcs, AlecTools_recallSettings "Create" (AlecTools_CreateSettings()), deepCopy AlecCreateSphere_segs)
+global CS_saved = #(AlecTools_ucs, AlecTools_recallSettings "Create" (AlecTools_CreateSettings()), deepCopy AlecCreateSphere_segs)
 
 python.Execute @"
 import re
@@ -40,7 +40,8 @@ T_check "macro icon exists" ((CS_py "cs_icon()") == true)
 AlecTools_createShapes = AlecCreateCylinder_shapes()
 AlecTools_createShape = AlecTools_createShapes[2]
 AlecTools_createOptions = AlecTools_CreateSettings()
-AlecTools_createUcs = matrix3 1
+AlecTools_ucs = matrix3 1
+AlecTools_ucsPlane = #top
 AlecTools_createReset()
 
 -- the Sphere made: the pivot (the global, which places it) is on the frame's origin, the sphere around it
@@ -210,7 +211,7 @@ T_check "switch run: caddy closed, tool ended" (AlecTools_caddyOpen == "" and no
 if CS_made != undefined do delete CS_made
 
 AlecTools_closeCaddy()
-AlecTools_createUcs = CS_saved[1]
+AlecTools_ucs = CS_saved[1]
 AlecTools_createOptions = CS_saved[2]
 AlecTools_rememberSettings "Create" CS_saved[2]
 AlecCreateSphere_segs = CS_saved[3]

@@ -1,7 +1,8 @@
-"""Dimension caddy (Linear, Angle, Radius), opened by AlecDimension_run (tools/dimension/dimension.ms). With no edit session it is
-the create caddy of the command: its choices are kept for this scene; changing one starts the command again. With a session it
-edits the selected dimensions: every change goes to MAXScript and shows live; OK keeps it in one undo step
-(AlecDimension_editAccept), Cancel or closing puts the old values back (AlecDimension_editEnd).
+"""Dimension caddy (Linear, Angle, Radius, Baseline), opened by AlecDimension_run (tools/dimension/dimension.ms). With no edit
+session it is the create caddy of the command: its choices are kept for this scene; changing one starts the command again; OK keeps
+the dimension being placed, Cancel drops it, both end the command. With a session it edits the selected dimensions: every change
+goes to MAXScript and shows live; OK keeps it in one undo step (AlecDimension_editAccept), Reset shows the old values again
+(AlecDimension_editReset), Cancel or closing puts them back (AlecDimension_editEnd).
 """
 
 import json
@@ -12,24 +13,31 @@ from PySide6 import QtWidgets
 import AlecTools_caddy
 import dimensionStyleRows
 
-TITLES = {"linear": "Dimension - Linear", "angle": "Dimension - Angle", "radius": "Dimension - Radius"}
+TITLES = {"linear": "Dimension - Linear", "angle": "Dimension - Angle", "radius": "Dimension - Radius",
+          "baseline": "Dimension - Baseline"}
 
 # (label, number AlecDimension_createReset takes), in the order of the buttons
 PLANES = [("Grid / UCS", 1), ("Face", 2), ("Facing view", 3), ("3 points", 4)]
-DIRECTIONS = [("Aligned", 1), ("Horizontal", 2), ("Vertical", 3)]
+DIRECTIONS = [("Aligned", 1), ("X", 2), ("Y", 3)]
 PICKS = [("3 points", 1), ("2 lines", 2)]
 ROUND = [("Radius", 1), ("Diameter", 2)]
-# the 2 choices AlecDimension_createReset takes, per command: (label, items, buttons per line), None for no second one
+LOOKS = [("Level marks", 1), ("Stacked", 2)]
+# the dimKind of each look of a baseline
+LOOK_KINDS = {1: "ordinate", 2: "baseline"}
+
+# the 3 choices AlecDimension_createReset takes, per command: (label, items, buttons per line), None for an unused one
 CHOICES = {
-    "linear": (("Plane", PLANES, 2), ("Direction", DIRECTIONS, 3)),
-    "angle": (("Pick", PICKS, 2), ("Plane", [("From points", 0)] + PLANES, 2)),
-    "radius": (("Measure", ROUND, 2), None),
+    "linear": (("Plane", PLANES, 2), ("Direction", DIRECTIONS, 3), None),
+    "angle": (("Pick", PICKS, 2), ("Plane", [("From points", 0)] + PLANES, 2), None),
+    "radius": (("Measure", ROUND, 2), None, None),
+    "baseline": (("Plane", PLANES, 2), ("Direction", DIRECTIONS, 3), ("Look", LOOKS, 2)),
 }
 
 CREATE_END = [
     "Style: the style of the new dimensions (Dimension - Settings makes and changes styles).",
     "Reset: the options and the style back to their defaults.",
-    "OK, Enter, Cancel, Esc, a right click, or the button / shortcut again: end the command.",
+    "OK, Enter, a right click: keep the dimension being placed and end the command.",
+    "Cancel, Esc, or the button / shortcut again: drop it and end the command.",
     "With dimensions selected the button edits them instead.",
 ]
 PLANE_HELP = [
@@ -43,7 +51,7 @@ CREATE_HELP = {
         "    Every further click continues from the last point on the same line.",
         "Plane: points are snapped in 3D and moved onto it.",
     ] + PLANE_HELP + [
-        "Direction: Aligned = along the two points; Horizontal / Vertical = along the plane's axes.",
+        "Direction: Aligned = along the two points; X / Y = along the plane's X / Y axis.",
     ] + CREATE_END),
     "angle": "\n".join([
         "Pick: 3 points = the vertex, then a point on each side; 2 lines = 2 points on each line.",
@@ -56,6 +64,15 @@ CREATE_HELP = {
         "    inside or outside the circle.",
         "Measure: the radius or the diameter.",
     ] + CREATE_END),
+    "baseline": "\n".join([
+        "Clicks: the 0 point, the first point, then where the base line goes.",
+        "    Every further click adds a point measured from 0.",
+        "Plane: points are snapped in 3D and moved onto it.",
+    ] + PLANE_HELP + [
+        "Direction: Aligned = along the 0 point and the first point; X / Y = the plane's X / Y axis.",
+        "Look: Level marks = one base line, a level mark and the signed distance at every point;",
+        "    Stacked = a dimension line from 0 to every point, each one a step further out.",
+    ] + CREATE_END),
 }
 
 # the button of the edit caddy that places the line, arc or leader: (row label, button text, tip)
@@ -63,9 +80,17 @@ PLACE = {
     "linear": ("Line", "Offset", "click where the dimension line goes"),
     "angle": ("Arc", "Radius and angle", "click the arc's place: its radius and which angle"),
     "radius": ("Leader", "Direction and text", "click the leader's direction and the text's place"),
+    "baseline": ("Line", "Base line", "click where the base line goes"),
 }
+# a baseline has no re-pick: its points are many
 REPICK = {"linear": "click two new points", "angle": "click the vertex and a point on each side",
           "radius": "click 3 points of the circle"}
+
+
+# the Look choice of a dimension kind
+def look_id(kind):
+    return 2 if kind == "baseline" else 1
+
 
 
 def edit_help(command):
@@ -76,8 +101,13 @@ def edit_help(command):
         "Text: replaces the value; <> in it stands for the value. Several lines are allowed.",
         "Prefix, Suffix: written before and after the text.",
         "Rotate: turns the text in the plane; Flip: read from the other side; Tilt: about the line.",
+    ] + ([
+        "Look: level marks or stacked lines.",
+    ] if command == "baseline" else []) + [
         "{}: {}.".format(PLACE[command][1], PLACE[command][2]),
+    ] + ([
         "Re-pick points: {} (one dimension selected).".format(REPICK[command]),
+    ] if command in REPICK else []) + [
         "Face view: Flip and Tilt so the text faces the active view (a camera's too).",
         "Match style: click another dimension; its style, overrides, sizes and text turn are copied.",
     ] + ([
@@ -86,6 +116,7 @@ def edit_help(command):
         "Style values: a pressed name overrides the style on these dimensions; release it to follow",
         "    the style again. Changing a value presses its name.",
         "Values: type a value or arithmetic + Enter, middle drag = ladder, right click = reset.",
+        "Reset: every value back to what it was when the caddy opened.",
         "OK, Enter, or a left click in a viewport: keeps the changes, one undo step.",
         "Cancel, Esc, a right click, or the button / shortcut again: puts the old values back.",
     ])
@@ -97,7 +128,8 @@ class DimensionCreateCaddy(AlecTools_caddy.Caddy):
 
     def __init__(self, command):
         self.command = command
-        super().__init__(str(rt.AlecDimension_section), TITLES[command], "OK: end the command", "Cancel")
+        super().__init__(str(rt.AlecDimension_section), TITLES[command], "OK: keep the dimension being placed and end",
+                         "Cancel: drop the dimension being placed and end")
 
     def defaults(self):
         return list(rt.AlecDimension_defaults(rt.Name(self.command)))
@@ -107,18 +139,18 @@ class DimensionCreateCaddy(AlecTools_caddy.Caddy):
         self.style = dimensionStyleRows.style_combo(list(rt.AlecDimension_styleNames()), str(rt.AlecDimension_currentStyle()),
                                                     rt.AlecDimension_chooseStyle)
         self.add_row("Style", self.style)
-        saved = list(rt.AlecTools_recallSettings(TITLES[self.command], rt.AlecDimension_defaults(rt.Name(self.command))))
+        saved = list(rt.AlecDimension_choices(rt.Name(self.command)))
         self.choices = [None if spec is None else self.add_choice(spec[0], spec[1], value, spec[2], self.store)
                         for spec, value in zip(CHOICES[self.command], saved)]
         self.result = self.add_result()
-        self.add_footer_button("reset", "Reset", "Back to the defaults", self.reset)
+        self.add_reset("Reset: the options and the style back to their defaults", self.reset)
         self.add_help(CREATE_HELP[self.command])
 
     # the choices are kept and the command starts again
     def store(self):
-        a, b = [default if group is None else group.checkedId() for group, default in zip(self.choices, self.defaults())]
-        rt.execute('AlecTools_rememberSettings "{}" #({}, {})'.format(TITLES[self.command], a, b))
-        rt.AlecDimension_restart(a, b)
+        a, b, c = [default if group is None else group.checkedId() for group, default in zip(self.choices, self.defaults())]
+        rt.execute('AlecTools_rememberSettings "{}" #({}, {}, {})'.format(TITLES[self.command], a, b, c))
+        rt.AlecDimension_restart(a, b, c)
 
     def reset(self):
         for group, default in zip(self.choices, self.defaults()):
@@ -129,6 +161,7 @@ class DimensionCreateCaddy(AlecTools_caddy.Caddy):
         self.store()
 
     def ok(self):
+        rt.AlecDimension_createFinish()
         self.close()
 
     def closed(self):
@@ -142,7 +175,7 @@ class DimensionEditCaddy(AlecTools_caddy.Caddy):
 
     def __init__(self, command):
         self.command = command
-        super().__init__(str(rt.AlecDimension_section), TITLES[command], "OK: keep the changes", "Cancel")
+        super().__init__(str(rt.AlecDimension_section), TITLES[command], "OK: keep the changes", "Cancel: put the old values back")
 
     def build(self):
         self.setStyleSheet(AlecTools_caddy.STYLE + dimensionStyleRows.EXTRA_STYLE)
@@ -154,16 +187,21 @@ class DimensionEditCaddy(AlecTools_caddy.Caddy):
             "endMult": self.add_multiplier("End size", "endMult", info),
             "textMult": self.add_multiplier("Text size", "textMult", info),
         }
+        if self.command == "baseline":
+            self.look = self.add_choice("Look", LOOKS, look_id(info["dimKind"]), 2,
+                                        lambda: rt.AlecDimension_editSet("kind", LOOK_KINDS[self.look.checkedId()]))
         self.text = QtWidgets.QPlainTextEdit(info["textOverride"])
         self.text.setPlaceholderText("<> = the value")
         self.text.setTabChangesFocus(True)
         self.text.setFixedHeight(46)
         self.text.textChanged.connect(lambda: rt.AlecDimension_editSet("textOverride", self.text.toPlainText()))
         self.add_row("Text", self.text)
+        self.lines = {}
         for name, label in (("prefix", "Prefix"), ("suffix", "Suffix")):
             line = QtWidgets.QLineEdit(info[name])
             line.textEdited.connect(lambda value, n=name: rt.AlecDimension_editSet(n, value))
             self.add_row(label, line)
+            self.lines[name] = line
         self.rotate = self.add_value("Rotate", info["textRotate"], 1, " deg", lambda: self.set_value("textRotate", self.rotate),
                                      on_reset=lambda: self.reset_value("textRotate", self.rotate, 0.0))
         self.flip = self.add_toggle("", "Flip text", info["textFlip"],
@@ -172,9 +210,10 @@ class DimensionEditCaddy(AlecTools_caddy.Caddy):
                                    on_reset=lambda: self.reset_value("textTilt", self.tilt, 0.0))
         label, text, tip = PLACE[self.command]
         self.add_button(label, text, tip.capitalize(), lambda: rt.AlecDimension_editPick(rt.Name("moveOffset")))
-        repick = self.add_button("Points", "Re-pick points", REPICK[self.command].capitalize() + " (one dimension)",
-                                 lambda: rt.AlecDimension_editPick(rt.Name("repick")))
-        repick.setEnabled(info["count"] == 1)
+        if self.command in REPICK:
+            repick = self.add_button("Points", "Re-pick points", REPICK[self.command].capitalize() + " (one dimension)",
+                                     lambda: rt.AlecDimension_editPick(rt.Name("repick")))
+            repick.setEnabled(info["count"] == 1)
         self.add_button("View", "Face view", "Turn the text to face the active view", self.face_view)
         self.add_button("Match", "Match style", "Click a dimension to copy its style, overrides, sizes and text turn",
                         lambda: rt.AlecDimension_editPick(rt.Name("match")))
@@ -185,6 +224,7 @@ class DimensionEditCaddy(AlecTools_caddy.Caddy):
         self.styles = self.style_grid()
         self.body.addWidget(self.styles)
         self.styles.hide()
+        self.add_reset("Reset: every value back to what it was when the caddy opened", self.reset)
         self.add_help(edit_help(self.command))
         self.refresh()
 
@@ -222,14 +262,24 @@ class DimensionEditCaddy(AlecTools_caddy.Caddy):
         self.layout().activate()
         self.adjustSize()
 
+    def reset(self):
+        rt.AlecDimension_editReset()
+        self.refresh()
+
     def face_view(self):
         rt.AlecDimension_editFaceView()
         self.refresh()
 
-    # the rows follow the dimension: its style, text turn, the style values in use and which of them are overridden
+    # the rows follow the dimension: its style, texts, text turn, the style values in use and which of them are overridden
     def refresh(self):
         info = self.info()
         self.style.setCurrentText(info["styleName"])
+        if self.text.toPlainText() != info["textOverride"]:
+            AlecTools_caddy.set_quietly(self.text, self.text.setPlainText, info["textOverride"])
+        for name, line in self.lines.items():
+            line.setText(info[name])
+        if self.command == "baseline":
+            self.look.button(look_id(info["dimKind"])).setChecked(True)
         self.rotate.show_value(info["textRotate"])
         self.flip.setChecked(info["textFlip"])
         self.tilt.show_value(info["textTilt"])

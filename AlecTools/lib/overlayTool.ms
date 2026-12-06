@@ -28,6 +28,7 @@ fn AlecTools_beginOverlayTool drawFn ctrlAction =
 (
 	AlecTools_endOverlayTool()
 	AlecTools_lastHover = undefined
+	AlecTools_readSnapStyle()
 	AlecTools_toolDraw = drawFn
 	registerRedrawViewsCallback drawFn
 	if ctrlAction != undefined do AlecTools_watchCtrl ctrlAction

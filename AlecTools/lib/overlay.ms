@@ -5,8 +5,9 @@
 
 -- boxes = #(bottom 4 corners, top 4 corners), lines = #(p1, p2) (in lineColor) or #(p1, p2, color), labels = #(point, text), #(point, text, pixel shift) or #(point, text, pixel shift, color),
 -- points = world points (in pointColor) or #(point, color), drawn as markers that keep their size on screen, on top of the geometry (a pivot sits inside its object),
--- snap = the world point where a snap caught the mouse (AlecTools_snapPoint), drawn as a small green square, or undefined
-struct AlecTools_Overlay (boxes = #(), lines = #(), labels = #(), points = #(), snap = undefined, boxColor = green, lineColor = yellow, textColor = yellow, pointColor = yellow, pointMarker = #bigBox)
+-- outline = #(p1, p2) world segments of the face under the mouse (a face pick), drawn on top in outlineColor,
+-- snap = the world point where a snap caught the mouse (AlecTools_snapPoint), drawn by AlecTools_drawSnapMark (lib/objectSnap.ms), or undefined
+struct AlecTools_Overlay (boxes = #(), lines = #(), labels = #(), points = #(), outline = #(), snap = undefined, outlineColor = color 255 200 40, boxColor = green, lineColor = yellow, textColor = yellow, pointColor = yellow, pointMarker = #bigBox)
 
 -- the drawing style of the tools that build or edit a shape (the create tools)
 global AlecTools_axisColors = #(color 224 80 80, color 96 192 96, color 80 128 224)  -- X, Y, Z
@@ -17,7 +18,6 @@ global AlecTools_pivotColor = color 0 220 255
 global AlecTools_hatchLines = 14                  -- hatch lines across a shape
 global AlecTools_axisPixels = 40                  -- drawn axis length on screen
 global AlecTools_circleSegs = 48                  -- lines of a drawn circle
-
 -- the box lo..hi of frame, as world corners
 fn AlecTools_addBox ov lo hi frame =
 (
@@ -199,9 +199,6 @@ fn AlecTools_drawFrame m =
 	gw.hMarker o #hollowBox color:white
 )
 
--- a small green square at p (world), where a snap caught the mouse; drawn now
-fn AlecTools_drawSnapMark p = gw.hMarker (gw.hTransPoint p) #smallHollowBox color:green
-
 fn AlecTools_drawOverlay ov =
 (
 	gw.setTransform (matrix3 1)
@@ -214,6 +211,8 @@ fn AlecTools_drawOverlay ov =
 	)
 	for l in ov.lines do AlecTools_drawLine ov l
 	for p in ov.points do AlecTools_drawPoint ov p
+	gw.setColor #line ov.outlineColor
+	for l in ov.outline do gw.hPolyline #(gw.hTransPoint l[1], gw.hTransPoint l[2]) false
 	if ov.snap != undefined do AlecTools_drawSnapMark ov.snap
 	for t in ov.labels do AlecTools_drawLabel t[1] t[2] (if t.count > 3 then t[4] else ov.textColor) (if t.count > 2 then t[3] else [0, 0, 0])
 	gw.enlargeUpdateRect #whole

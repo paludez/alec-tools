@@ -154,7 +154,7 @@ T_check "OK: written and built" (AlecTools_caddyOpen == "" and (AlecDimension_st
 S_setStyles (Dictionary #string #("Standard", AlecDimension_standard()) #("Small", S_style "endSize" 1.0))
 
 -- the macro: the caddy, and its viewport tool once the mouse is off the caddy (here: a viewport corner); the caddy pauses the tool
--- (the mouse on it) without OK; the macro again cancels, a stop of the tool (a right click) is OK
+-- (the mouse on it) without Cancel; the macro again cancels, and so does a stop of the tool (a right click)
 global S_seen = #()
 global S_note = fn note = append S_seen #(AlecTools_caddyOpen, AlecDimensionSettings_toolOn, AlecDimensionSettings_styles != undefined)
 global S_later = fn later ms code = python.Execute ("from PySide6 import QtCore\nfrom pymxs import runtime as rt\nQtCore.QTimer.singleShot(" + ms as string + ", lambda: " + code + ")")
@@ -162,21 +162,27 @@ global S_pump = fn pump ms = (local t = timeStamp(); while timeStamp() - t < ms 
 python.Execute "import ctypes, AlecTools_caddy\n_r = AlecTools_caddy.view_rect()\nctypes.windll.user32.SetCursorPos(_r.left() + 20, _r.bottom() - 20)"
 S_later 500 "rt.S_note()"
 S_later 550 "rt.AlecDimensionSettings_pause()"
-S_later 560 "rt.S_note()"
+S_later 620 "rt.S_note()"
 S_later 700 "rt.AlecDimensionSettings_set('Standard', 'textGap', 3.0)"
 S_later 900 "rt.S_note()"
 S_later 1000 "rt.execute('macros.run \"Alec Tools\" \"DimensionSettings\"')"
 macros.run "Alec Tools" "DimensionSettings"
 S_pump 1500
 T_check "macro: caddy and tool on" (S_seen.count == 3 and S_seen[1][1] == "DimensionSettings" and S_seen[1][2] == true)
-T_check "pause: the tool stops, the caddy stays, no OK" (S_seen.count == 3 and S_seen[2][1] == "DimensionSettings" and not S_seen[2][2] and S_seen[2][3])
+T_check "pause: the tool stops, the caddy stays, no Cancel" (S_seen.count == 3 and S_seen[2][1] == "DimensionSettings" and not S_seen[2][2] and S_seen[2][3])
 T_check "after the pause the tool runs again" (S_seen.count == 3 and S_seen[3][1] == "DimensionSettings" and S_seen[3][2] == true)
 T_check "macro again: both closed, nothing kept" (AlecTools_caddyOpen == "" and not AlecDimensionSettings_toolOn and (AlecDimension_styles())["Standard"]["textGap"] == 1.5)
 S_later 700 "rt.AlecDimensionSettings_set('Standard', 'textGap', 3.0)"
 S_later 1000 "rt.execute('max select')"
 macros.run "Alec Tools" "DimensionSettings"
 S_pump 1500
-T_check "tool stopped (right click): OK" (AlecTools_caddyOpen == "" and (AlecDimension_styles())["Standard"]["textGap"] == 3.0)
+T_check "tool stopped (right click): Cancel" (AlecTools_caddyOpen == "" and (AlecDimension_styles())["Standard"]["textGap"] == 1.5)
+
+setCommandPanelTaskMode #modify
+AlecDimensionSettings_run()
+T_check "panel: on Create while the caddy is open" (getCommandPanelTaskMode() == #create)
+AlecTools_closeCaddy()
+T_check "panel: back on Modify once it closes" (getCommandPanelTaskMode() == #modify)
 
 S_clean()
 T_check "a new scene's helper starts with the default styles" ((AlecDimension_styles())["Small"]["endSize"] == 2.5 and (AlecDimension_fromJson (AlecDimension_settingsNode()).alecDimStyles)["Small"]["endSize"] == 2.5)

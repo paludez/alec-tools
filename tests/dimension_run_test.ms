@@ -3,7 +3,7 @@
 fileIn (getFilenamePath (getThisScriptFilename()) + "dimension_common.ms")
 
 viewport.setType #view_top
-AlecTools_createUcs = matrix3 1
+AlecTools_ucs = matrix3 1
 global D_e = D_linear [100, 0, 0] 20
 
 global D_seen = #()
@@ -14,7 +14,10 @@ import AlecTools_caddy
 QtCore.QTimer.singleShot(" + ms as string + ", lambda: " + code + ")")
 clearSelection()
 global D_n0 = (D_dims()).count
+global D_panel = undefined
+setCommandPanelTaskMode #modify
 D_later 700 "rt.D_note()"
+D_later 750 "setattr(rt, 'D_panel', rt.getCommandPanelTaskMode())"
 D_later 900 "AlecTools_caddy.open_caddies()[0].choices[0].button(4).click()"
 D_later 1500 "rt.D_note()"
 D_later 1800 "AlecTools_caddy.close_all()"
@@ -22,6 +25,7 @@ AlecDimension_run #linear
 T_check "run create: the tool runs with the caddy" (D_seen.count == 2 and D_seen[1][1] and D_seen[1][2] == #first)
 T_check "run create: a changed option starts it again" (D_seen.count == 2 and D_seen[2][1] and D_seen[2][2] == #points)
 T_check "run create: closing ends it, nothing made" (not AlecDimension_toolOn and AlecTools_caddyOpen == "" and (D_dims()).count == D_n0)
+T_check "run create: the panel on Create meanwhile, then back on Modify" (D_panel == #create and getCommandPanelTaskMode() == #modify)
 AlecTools_forgetSettings()
 select D_e
 D_seen = #()

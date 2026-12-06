@@ -1,12 +1,16 @@
--- Dimension - Linear, Angle and Radius: with dimensions selected each edits them (those of the first one's group), else it
--- creates new ones of its kind. The caddy is dimensionCaddy.py.
+-- Dimension - Linear, Angle, Radius and Baseline: with dimensions of its kind selected each edits them, else it creates new ones
+-- of its kind. The caddy is dimensionCaddy.py.
 -- Create: the plane first when it needs clicks (a face, or 3 points), then the clicks of the kind:
 --   linear: P1 and P2 (snapped in 3D, projected on the plane) and a click for the dimension line; every further click continues
 --     from the last point on the same line;
 --   angle: the vertex and a point on each side, or 2 points on each of 2 lines, then a click for the arc's radius and which angle;
---   radius / diameter: 3 points of the circle, then a click for the leader's direction and the text's place.
--- One undo per dimension. Right click, Esc, Enter, OK, Cancel or the macro again end the command.
--- Edit: changes show live (undo off); OK or a left click in a viewport keeps them in one undo step, Cancel puts the old ones back.
+--   radius / diameter: 3 points of the circle, then a click for the leader's direction and the text's place;
+--   baseline: the 0 point, the first point and a click for the base line; every further click adds a point to it (level marks or
+--     stacked lines).
+-- One undo per dimension (per added baseline point). OK, Enter or a right click keep the dimension being placed and end the
+-- command; Cancel, Esc or the macro again drop it and end. Reset: the caddy's choices back to their defaults.
+-- Edit: changes show live (undo off); OK or a left click in a viewport keeps them in one undo step, Cancel puts the old ones back,
+-- Reset shows the old ones and stays open.
 -- Face view turns the text to the active view, Match style copies another dimension's look, Continue (linear) keeps the edit and
 -- creates on along the line from a clicked end.
 
@@ -14,7 +18,7 @@ fileIn (AlecTools_path "tools/dimension/dimensionBuild.ms")
 
 -- A dimension macro run while another one's command is open loads this file again inside that command's wait: the globals declared
 -- without a value keep theirs
-global AlecDimension_kind                     -- the command: #linear, #angle, #radius
+global AlecDimension_kind                     -- the command: #linear, #angle, #radius, #baseline
 global AlecDimension_section                  -- the caddy's name: the macro's
 global AlecDimension_looping                  -- AlecDimension_run is running a command
 global AlecDimension_next                     -- the command to start once the running one ends
@@ -28,12 +32,12 @@ global AlecDimension_snapFrozenWas
 global AlecDimension_continueFrom             -- edit Continue: #(frame, placement, style) the create command chains from
 if AlecDimension_frozen == undefined do AlecDimension_frozen = #()
 
--- planes: 0 From points (angle), 1 Grid / UCS, 2 Face, 3 Facing view, 4 3 points; directions: 1 Aligned, 2 Horizontal, 3 Vertical
-global AlecDimension_stage = #first           -- create: #face #points, #first #second #offset #chain, #angle #arc, #circle #leader;
+-- planes: 0 From points (angle), 1 Grid / UCS, 2 Face, 3 Facing view, 4 3 points; directions: 1 Aligned, 2 X, 3 Y (the plane's axes)
+global AlecDimension_stage = #first           -- create: #face #points, #first #second #offset #chain #more, #angle #arc, #circle #leader;
 global AlecDimension_planeMode = 1            --   edit: #moveOffset #repick #continue
 global AlecDimension_direction = 1            -- linear
 global AlecDimension_pickBy = 1               -- angle: 1 = 3 points, 2 = 2 lines
-global AlecDimension_dimKind = "linear"       -- what is created: linear, angle, radius, diameter
+global AlecDimension_dimKind = "linear"       -- what is created: linear, angle, radius, diameter, ordinate, baseline
 global AlecDimension_fixedPlane = undefined   -- the plane of a face or of 3 points
 global AlecDimension_clicked = #()            -- the points of a 3 points plane
 global AlecDimension_picked = #()             -- the points of a dimension, or of a re-pick (world)
@@ -42,6 +46,7 @@ global AlecDimension_frame = undefined        -- the dimension's transform
 global AlecDimension_placed = undefined       -- #(local points, offset, direction) of the dimension being created
 global AlecDimension_overlay = undefined
 global AlecDimension_faceEdges = #()          -- of the face under the mouse
+global AlecDimension_baseNode = undefined     -- the baseline that further clicks add points to
 
 -- what the edit can change on a dimension (its properties are named as the attribute's; kind is only read)
 struct AlecDimension_State (kind, styleName, tm, pts, offset, direction, overrides, overridesOn, lineMult, endMult, textMult, textOverride, \
@@ -50,15 +55,16 @@ struct AlecDimension_State (kind, styleName, tm, pts, offset, direction, overrid
 -- nodes, their states before and now, moved: the transforms were changed, pick: the viewport pick asked for
 struct AlecDimension_Edit (nodes, originals, pending, moved = false, pick = undefined, shown = undefined)
 
--- linear, angle or radius: radius and diameter are one group
-fn AlecDimension_group kind = if kind == "linear" then #linear else if kind == "angle" then #angle else #radius
-
 fn AlecDimension_title group = case group of
 (
 	#linear: "Dimension - Linear"
 	#angle: "Dimension - Angle"
 	#radius: "Dimension - Radius"
+	#baseline: "Dimension - Baseline"
 )
+
+-- a kind whose points are measured along X with its line at offset (linear, ordinate, baseline)
+fn AlecDimension_alongX kind = findItem #(#linear, #baseline) (AlecDimension_group kind) > 0
 
 -- planes and frames
 
@@ -76,7 +82,7 @@ fn AlecDimension_planeFrame normal origin =
 -- the create tools' UCS when it is not World, else Max's construction plane
 fn AlecDimension_gridTM =
 (
-	local u = AlecTools_createUcs
+	local u = AlecTools_ucs
 	local isWorld = distance u.row1 [1, 0, 0] < 0.001 and distance u.row2 [0, 1, 0] < 0.001
 	if isWorld then getCPTM() else u
 )
@@ -187,7 +193,7 @@ fn AlecDimension_radiusFrame points eye =
 -- #(points, offset, direction) of a dimension of a kind whose line, arc or leader goes through the local point p
 fn AlecDimension_place kind pts offset direction p =
 (
-	if kind == "linear" then #(pts, p.y, direction)
+	if AlecDimension_alongX kind then #(pts, p.y, direction)
 	else if length p < AlecTools_tiny then #(pts, offset, direction)
 	else if kind == "angle" then #(pts, length p, AlecDimension_sector pts[2] pts[3] p)
 	else #(#(pts[1], (normalize p) * (length pts[2])), length p, direction)
@@ -216,6 +222,7 @@ fn AlecDimension_write node s transform:false =
 	(
 		local ca = AlecDimension_data node
 		if transform do node.transform = s.tm
+		ca.dimKind = s.kind
 		ca.styleName = s.styleName
 		ca.pts = s.pts
 		ca.offset = s.offset
@@ -239,7 +246,7 @@ fn AlecDimension_write node s transform:false =
 fn AlecDimension_pickCount kind = if kind == "linear" then 2 else 3
 
 -- a state with its points picked again (world). Linear and angle stay on their plane; aligned keeps the line's distance from P1,
--- horizontal and vertical keep their axis and the line where it is; an angle keeps its radius and which angle; a circle keeps the
+-- X and Y keep their axis and the line where it is; an angle keeps its radius and which angle; a circle keeps the
 -- leader's direction, and the text as far outside it, or at the same part of the radius inside. Undefined when the points give none
 fn AlecDimension_repick s points =
 (
@@ -333,16 +340,17 @@ fn AlecDimension_removePreview =
 -- the stage that takes the first point of the kind
 fn AlecDimension_firstStage = case AlecDimension_kind of
 (
-	#linear: #first
 	#angle: #angle
 	#radius: #circle
+	default: #first
 )
 
--- a, b: the choices of the caddy: linear = plane, direction; angle = pick by, plane; radius = 1 radius or 2 diameter, unused
-fn AlecDimension_createReset a b =
+-- a, b, c: the choices of the caddy: linear = plane, direction, unused; angle = pick by, plane, unused; radius = 1 radius or
+-- 2 diameter, unused, unused; baseline = plane, direction, 1 level marks or 2 stacked
+fn AlecDimension_createReset a b c =
 (
 	AlecDimension_removePreview()
-	AlecDimension_planeMode = case AlecDimension_kind of (#linear: a; #angle: b; #radius: 0)
+	AlecDimension_planeMode = case AlecDimension_kind of (#angle: b; #radius: 0; default: a)
 	AlecDimension_direction = b
 	AlecDimension_pickBy = a
 	AlecDimension_dimKind = case AlecDimension_kind of
@@ -350,7 +358,9 @@ fn AlecDimension_createReset a b =
 		#linear: "linear"
 		#angle: "angle"
 		#radius: (if a == 2 then "diameter" else "radius")
+		#baseline: (if c == 2 then "baseline" else "ordinate")
 	)
+	AlecDimension_baseNode = undefined
 	AlecDimension_stage = case AlecDimension_planeMode of (2: #face; 4: #points; default: (AlecDimension_firstStage()))
 	AlecDimension_fixedPlane = undefined
 	AlecDimension_plane = undefined
@@ -383,6 +393,7 @@ fn AlecDimension_placeText group = case group of
 	#linear: "click where the dimension line goes"
 	#angle: "click where the arc goes: its radius and which angle"
 	#radius: "click the leader's direction and the text's place"
+	#baseline: "click where the base line goes"
 )
 
 fn AlecDimension_prompt =
@@ -393,12 +404,13 @@ fn AlecDimension_prompt =
 		else if stage == #first then "click the first point"
 		else if stage == #second then "click the second point"
 		else if stage == #chain then "click the next point of the line"
+		else if stage == #more then "click the next point to measure from 0"
 		else if stage == #moveOffset then AlecDimension_placeText (AlecDimension_group AlecDimension_session.pending[1].kind)
 		else if stage == #continue then "click the end to continue from"
 		else if findItem #(#offset, #arc, #leader) stage > 0 then AlecDimension_placeText AlecDimension_kind
 		else AlecDimension_pointText()
-	local back = if AlecDimension_session == undefined then "end" else "back"
-	(AlecDimension_title AlecDimension_kind) + ": " + text + " | right click or Esc = " + back
+	local keys = if AlecDimension_session == undefined then "right click = done, Esc = cancel" else "right click or Esc = back"
+	(AlecDimension_title AlecDimension_kind) + ": " + text + " | " + keys
 )
 
 -- the extension lines, the dimension line and the length, from the frame's origin to p2 (local), the line at offset
@@ -439,12 +451,9 @@ fn AlecDimension_circleOverlay ov p =
 
 fn AlecDimension_draw = if AlecDimension_overlay != undefined do AlecTools_drawOverlay AlecDimension_overlay
 
--- the mouse on a plane: a snapped point projected on it, else where the view ray meets it
-fn AlecDimension_onPlane plane viewPt worldPt snapped = AlecTools_createPlanePoint plane viewPt worldPt snapped
-
 -- a picked point: unsnapped it goes on the plane there is, else it is the point as it is
 fn AlecDimension_pickAt plane viewPt worldPt snapped =
-	if snapped or plane == undefined then worldPt else AlecDimension_onPlane plane viewPt worldPt false
+	if snapped or plane == undefined then worldPt else AlecTools_ucsPlanePoint plane viewPt worldPt false
 
 fn AlecDimension_makePreview =
 (
@@ -461,7 +470,7 @@ fn AlecDimension_makePreview =
 fn AlecDimension_placeAt viewPt worldPt snapped =
 (
 	local p = AlecDimension_placed
-	local q = AlecDimension_localOn AlecDimension_frame (AlecDimension_onPlane AlecDimension_frame viewPt worldPt snapped)
+	local q = AlecDimension_localOn AlecDimension_frame (AlecTools_ucsPlanePoint AlecDimension_frame viewPt worldPt snapped)
 	AlecDimension_place AlecDimension_dimKind p[1] p[2] p[3] q
 )
 
@@ -482,16 +491,46 @@ fn AlecDimension_movePreview placed =
 	)
 )
 
--- the dimension of the current frame and placement, in one undo step. Linear goes on along its line, the others start the next one
+-- the dimension of the current frame and placement, in one undo step. Linear goes on along its line, a baseline takes more points,
+-- the others start the next one
 fn AlecDimension_commit =
 (
 	AlecDimension_removePreview()
 	local p = AlecDimension_placed
 	local label = AlecDimension_title AlecDimension_kind
-	undo label on AlecDimension_create AlecDimension_dimKind AlecDimension_frame p[1] offset:p[2] direction:p[3] \
-		styleName:(AlecDimension_currentStyle())
+	local node = undefined
+	undo label on
+	(
+		node = AlecDimension_create AlecDimension_dimKind AlecDimension_frame p[1] offset:p[2] direction:p[3] \
+			styleName:(AlecDimension_currentStyle())
+	)
 	AlecDimension_picked = #()
-	AlecDimension_stage = if AlecDimension_kind == #linear then #chain else AlecDimension_firstStage()
+	AlecDimension_baseNode = node
+	AlecDimension_stage = case AlecDimension_kind of (#linear: #chain; #baseline: #more; default: (AlecDimension_firstStage()))
+)
+
+-- OK, Enter or a right click while creating: the dimension that follows the mouse is made as it is
+fn AlecDimension_createFinish =
+	if AlecDimension_session == undefined and AlecDimension_placed != undefined and findItem #(#offset, #arc, #leader) AlecDimension_stage > 0 do
+		AlecDimension_commit()
+
+-- a further click of a baseline: the point goes into it, one undo step
+fn AlecDimension_addLevel p =
+(
+	local node = AlecDimension_baseNode
+	local q = AlecDimension_localOn AlecDimension_frame p
+	if not isValidNode node then AlecDimension_stage = #first
+	else if abs q.x < AlecTools_tiny then AlecTools_hint "That is the 0 point: click another one"
+	else
+	(
+		local label = AlecDimension_title #baseline
+		undo label on
+		(
+			local ca = AlecDimension_data node
+			ca.pts = (for v in ca.pts collect v) + #(q)
+			AlecDimension_build node
+		)
+	)
 )
 
 -- the next dimension of the line: #(frame, placement) from the last point to p, or undefined
@@ -518,7 +557,7 @@ fn AlecDimension_createTrack ov viewPt worldPt snapped =
 	)
 	else if stage == #second then
 	(
-		local p = AlecDimension_onPlane AlecDimension_plane viewPt worldPt snapped
+		local p = AlecTools_ucsPlanePoint AlecDimension_plane viewPt worldPt snapped
 		local r = AlecDimension_dimFrame AlecDimension_plane AlecDimension_picked[1] p AlecDimension_direction
 		if r != undefined do AlecDimension_lineOverlay ov r[1] r[2] 0.0
 	)
@@ -526,8 +565,15 @@ fn AlecDimension_createTrack ov viewPt worldPt snapped =
 	else if stage == #circle then AlecDimension_circleOverlay ov worldPt
 	else if stage == #chain then
 	(
-		local found = AlecDimension_chainTo (AlecDimension_onPlane AlecDimension_frame viewPt worldPt snapped)
+		local found = AlecDimension_chainTo (AlecTools_ucsPlanePoint AlecDimension_frame viewPt worldPt snapped)
 		if found != undefined do AlecDimension_lineOverlay ov found[1] found[2][1][2] found[2][2]
+	)
+	else if stage == #more then
+	(
+		local p = AlecTools_ucsPlanePoint AlecDimension_frame viewPt worldPt snapped
+		local q = AlecDimension_localOn AlecDimension_frame p
+		append ov.lines #(p, [q.x, AlecDimension_placed[2], 0] * AlecDimension_frame)
+		append ov.labels #(p, (if q.x < 0 then "-" else "+") + units.formatValue (abs q.x))
 	)
 	else if findItem #(#offset, #arc, #leader) stage > 0 do AlecDimension_movePreview (AlecDimension_placeAt viewPt worldPt snapped)
 )
@@ -619,7 +665,7 @@ fn AlecDimension_createClick viewPt worldPt snapped =
 	)
 	else if stage == #second then
 	(
-		local p = AlecDimension_onPlane AlecDimension_plane viewPt worldPt snapped
+		local p = AlecTools_ucsPlanePoint AlecDimension_plane viewPt worldPt snapped
 		local r = AlecDimension_dimFrame AlecDimension_plane AlecDimension_picked[1] p AlecDimension_direction
 		if r == undefined then AlecTools_hint "No length there: click another point"
 		else AlecDimension_startPlacing r[1] #(#([0, 0, 0], r[2]), 0.0, AlecDimension_direction) #offset
@@ -632,7 +678,7 @@ fn AlecDimension_createClick viewPt worldPt snapped =
 	)
 	else if stage == #chain then
 	(
-		local found = AlecDimension_chainTo (AlecDimension_onPlane AlecDimension_frame viewPt worldPt snapped)
+		local found = AlecDimension_chainTo (AlecTools_ucsPlanePoint AlecDimension_frame viewPt worldPt snapped)
 		if found == undefined then AlecTools_hint "No length there: click another point"
 		else
 		(
@@ -641,6 +687,7 @@ fn AlecDimension_createClick viewPt worldPt snapped =
 			AlecDimension_commit()
 		)
 	)
+	else if stage == #more then AlecDimension_addLevel (AlecTools_ucsPlanePoint AlecDimension_frame viewPt worldPt snapped)
 	else
 	(
 		AlecDimension_placed = AlecDimension_placeAt viewPt worldPt snapped
@@ -704,13 +751,14 @@ fn AlecDimension_editInfo =
 		d[key] = getProperty s (key as name)
 	d["count"] = sess.nodes.count
 	d["kind"] = toLower ((AlecDimension_group s.kind) as string)
+	d["dimKind"] = s.kind
 	AlecDimension_toJson d
 )
 
 -- a state with its line, arc or leader through the mouse
 fn AlecDimension_placedState s viewPt worldPt snapped =
 (
-	local q = AlecDimension_localOn s.tm (AlecDimension_onPlane s.tm viewPt worldPt snapped)
+	local q = AlecDimension_localOn s.tm (AlecTools_ucsPlanePoint s.tm viewPt worldPt snapped)
 	local r = AlecDimension_place s.kind s.pts s.offset s.direction q
 	local n = AlecDimension_copyState s
 	n.pts = r[1]
@@ -807,7 +855,7 @@ fn AlecDimension_chainStart s k =
 
 -- a point of a re-pick: a circle's in 3D, the others' on the dimension's plane
 fn AlecDimension_repickAt s viewPt worldPt snapped =
-	if (AlecDimension_group s.kind) == #radius then worldPt else AlecDimension_onPlane s.tm viewPt worldPt snapped
+	if (AlecDimension_group s.kind) == #radius then worldPt else AlecTools_ucsPlanePoint s.tm viewPt worldPt snapped
 
 fn AlecDimension_editTrack ov viewPt worldPt snapped =
 (
@@ -869,6 +917,15 @@ fn AlecDimension_editClick viewPt worldPt snapped =
 	)
 )
 
+-- Reset: the old values shown again, the edit stays open
+fn AlecDimension_editReset =
+(
+	local sess = AlecDimension_session
+	sess.pending = for s in sess.originals collect AlecDimension_copyState s
+	AlecDimension_editShow sess.pending
+	redrawViews()
+)
+
 -- OK: the old values come back unrecorded, then the new ones go in as one undo step
 fn AlecDimension_editAccept =
 (
@@ -877,7 +934,8 @@ fn AlecDimension_editAccept =
 	(
 		AlecDimension_releaseSnaps()
 		AlecDimension_editShow sess.originals
-		undo "Dimension - Linear" on
+		local label = AlecDimension_title AlecDimension_kind
+		undo label on
 			for i = 1 to sess.nodes.count do AlecDimension_write sess.nodes[i] sess.pending[i] transform:sess.moved
 		AlecDimension_session = undefined
 		redrawViews()
@@ -918,9 +976,9 @@ fn AlecDimension_createEnd =
 )
 
 -- an option of the create caddy changed: the command starts again with it
-fn AlecDimension_restart a b =
+fn AlecDimension_restart a b c =
 (
-	AlecDimension_wanted = #(a, b)
+	AlecDimension_wanted = #(a, b, c)
 	AlecDimension_stop()
 )
 
@@ -938,6 +996,16 @@ fn AlecDimension_track viewPt worldPt snapped =
 	redrawViews()
 )
 
+-- a click in the viewport: create or edit; gives #stop when the tool ends
+fn AlecDimension_click viewPt p snapped =
+(
+	local result = undefined
+	if AlecDimension_session == undefined then AlecDimension_createClick viewPt p snapped
+	else result = AlecDimension_editClick viewPt p snapped
+	if result != #stop do AlecDimension_track viewPt p snapped
+	result
+)
+
 tool AlecDimension_tool
 (
 	on start do
@@ -946,22 +1014,14 @@ tool AlecDimension_tool
 		AlecDimension_overlay = AlecTools_Overlay()
 		AlecTools_beginOverlayTool AlecDimension_draw undefined
 	)
-	on freeMove do if not (AlecTools_overCaddy()) do AlecDimension_track viewPoint worldPoint (snapMode.hit == true)
-	on mouseMove clickno do if not (AlecTools_overCaddy()) do AlecDimension_track viewPoint worldPoint (snapMode.hit == true)
+	on freeMove do if not (AlecTools_overCaddy()) do AlecTools_atCursor AlecDimension_track worldPoint
+	on mouseMove clickno do if not (AlecTools_overCaddy()) do AlecTools_atCursor AlecDimension_track worldPoint
 	-- the first click comes twice, on press (1) and on release (2): the release is skipped
 	on mousePoint clickno do if clickno != 2 do
 	(
 		local c = AlecTools_caddyClick()
 		if c != undefined then c
-		else
-		(
-			local snapped = snapMode.hit == true
-			local result = undefined
-			if AlecDimension_session == undefined then AlecDimension_createClick viewPoint worldPoint snapped
-			else result = AlecDimension_editClick viewPoint worldPoint snapped
-			if result != #stop do AlecDimension_track viewPoint worldPoint snapped
-			result
-		)
+		else AlecTools_atCursor AlecDimension_click worldPoint
 	)
 	on stop do
 	(
@@ -970,9 +1030,14 @@ tool AlecDimension_tool
 		AlecDimension_overlay = undefined
 		AlecTools_freePick()
 		AlecTools_endOverlayTool()
-		-- a right click or Esc while creating ends the command; while editing it only ends the pick
+		-- while creating a right click is OK (keeps the dimension being placed) and Esc is Cancel, both end the command; while
+		-- editing either only ends the pick
 		if AlecDimension_session == undefined and AlecDimension_stopping != true and not AlecTools_caddyStopAsked \
-			and AlecDimension_wanted == undefined do AlecTools_closeCaddy()
+			and AlecDimension_wanted == undefined do
+		(
+			local caddy = python.import "AlecTools_caddy"
+			if caddy.key_down caddy.VK_ESCAPE then AlecTools_closeCaddy() else caddy.accept_open()
+		)
 		AlecTools_caddyStopAsked = false
 	)
 )
@@ -981,23 +1046,31 @@ fn AlecDimension_startTool = startTool AlecDimension_tool snap:#3D prompt:(AlecD
 
 fn AlecDimension_withSnaps = AlecTools_withSnaps AlecDimension_startTool ownMark:true
 
--- the caddy's 2 choices of a command before any was made (see AlecDimension_createReset)
+-- the caddy's 3 choices of a command before any was made (see AlecDimension_createReset)
 fn AlecDimension_defaults kind = case kind of
 (
-	#linear: #(1, 1)
-	#angle: #(1, 0)
-	#radius: #(1, 0)
+	#angle: #(1, 0, 0)
+	#radius: #(1, 0, 0)
+	#baseline: #(1, 1, 1)
+	default: #(1, 1, 0)
+)
+
+-- the choices to start a command with: the ones kept for this scene, the defaults when none (or older ones of 2)
+fn AlecDimension_choices kind =
+(
+	local kept = AlecTools_recallSettings (AlecDimension_title kind) (AlecDimension_defaults kind)
+	if kept.count == 3 then kept else AlecDimension_defaults kind
 )
 
 fn AlecDimension_createRun =
 (
 	AlecTools_runPython "dimension/dimensionCaddy.py"
-	AlecDimension_wanted = AlecTools_recallSettings (AlecDimension_title AlecDimension_kind) (AlecDimension_defaults AlecDimension_kind)
+	AlecDimension_wanted = AlecDimension_choices AlecDimension_kind
 	while AlecDimension_wanted != undefined do
 	(
 		local w = AlecDimension_wanted
 		AlecDimension_wanted = undefined
-		AlecDimension_createReset w[1] w[2]
+		AlecDimension_createReset w[1] w[2] w[3]
 		-- an edit's Continue: the line goes on from the end it picked
 		if AlecDimension_continueFrom != undefined do
 		(
@@ -1055,17 +1128,10 @@ fn AlecDimension_editRun nodes =
 		if AlecDimension_session.pick == undefined then AlecTools_clickLoop() else AlecDimension_runPick()
 )
 
--- the selected dimensions of the first one's group
-fn AlecDimension_selected =
-(
-	local all = for o in selection where AlecDimension_data o != undefined collect o
-	if all.count == 0 then all
-	else
-	(
-		local group = AlecDimension_group (AlecDimension_data all[1]).dimKind
-		for o in all where AlecDimension_group (AlecDimension_data o).dimKind == group collect o
-	)
-)
+-- the selected dimensions of a command's group
+fn AlecDimension_isKind o kind = (local d = AlecDimension_data o; d != undefined and AlecDimension_group d.dimKind == kind)
+
+fn AlecDimension_selected kind = for o in selection where AlecDimension_isKind o kind collect o
 
 -- one command: edit the selected dimensions, else create. kind: the macro's
 fn AlecDimension_command kind =
@@ -1078,15 +1144,17 @@ fn AlecDimension_command kind =
 		#linear: "DimensionLinear"
 		#angle: "DimensionAngle"
 		#radius: "DimensionRadius"
+		#baseline: "DimensionBaseline"
 	)
-	local nodes = AlecDimension_selected()
-	AlecDimension_kind = if nodes.count > 0 then AlecDimension_group (AlecDimension_data nodes[1]).dimKind else kind
+	local nodes = AlecDimension_selected kind
+	AlecDimension_kind = kind
 	if nodes.count > 0 do AlecDimension_editRun nodes
 	-- nothing selected, or an edit's Continue: the create command
 	if nodes.count == 0 or AlecDimension_continueFrom != undefined do AlecDimension_createRun()
 )
 
--- a macro's entry. Run while a dimension command is open (inside its wait), that one ends and this one starts after it
+-- a macro's entry. Run while a dimension command is open (inside its wait), that one ends and this one starts after it. The command
+-- panel is on Create meanwhile (the Modify tab makes every rebuild slow), then back on its tab
 fn AlecDimension_run kind =
 (
 	AlecDimension_next = kind
@@ -1094,6 +1162,7 @@ fn AlecDimension_run kind =
 	else
 	(
 		AlecDimension_looping = true
+		local panel = AlecTools_createPanel()
 		try
 		(
 			while AlecDimension_next != undefined do
@@ -1103,7 +1172,8 @@ fn AlecDimension_run kind =
 				AlecDimension_command asked
 			)
 		)
-		catch (AlecDimension_looping = false; AlecDimension_next = undefined; throw())
+		catch (AlecDimension_looping = false; AlecDimension_next = undefined; AlecTools_restorePanel panel; throw())
 		AlecDimension_looping = false
+		AlecTools_restorePanel panel
 	)
 )

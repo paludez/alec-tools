@@ -36,9 +36,9 @@ AlecTools_createCancel()
 -- a rotated UCS: the pivot picked under the mouse
 AlecTools_createReset()
 AlecTools_createRunning = true
-AlecTools_createUcs = rotateZMatrix 45
+AlecTools_ucs = rotateZMatrix 45
 AlecTools_createClick [0, 0] [0, 0, 0] true
-AlecTools_createClick [0, 0] ([40, 30, 0] * AlecTools_createUcs) true
+AlecTools_createClick [0, 0] ([40, 30, 0] * AlecTools_ucs) true
 AlecTools_createType 3 10
 AlecTools_createEnter()
 AlecTools_createSetPivot 3
@@ -46,17 +46,17 @@ AlecTools_createTrack (CB_screen ([40, 30, 0] * AlecTools_createFrame)) [0, 0, 0
 T_check "rotated UCS: far corner under the mouse" (AlecTools_createHoverPivot == [1, 1, 0])
 AlecTools_createRightClick()
 AlecTools_createCancel()
-AlecTools_createUcs = matrix3 1
+AlecTools_ucs = matrix3 1
 
 -- picks off a snap land on the object's plane; Q and Align keep a plane that is not the UCS's (AutoGrid)
 AlecTools_createReset()
 AlecTools_createRunning = true
-AlecTools_createUcs = transMatrix [0, 0, 50]
+AlecTools_ucs = transMatrix [0, 0, 50]
 AlecTools_createPickMid()
 AlecTools_createClick ((getViewSize()) / 2) [0, 0, 0] false
 AlecTools_createClick ((getViewSize()) / 2 + [40, 0]) [40, 0, 0] false
 T_check "M off a snap: the origin on the UCS plane" (AlecTools_createStep == #base and abs (AlecTools_createFrame.row4.z - 50) < 0.01)
-AlecTools_createUcs = matrix3 1
+AlecTools_ucs = matrix3 1
 AlecTools_createFrame = matrix3 [1, 0, 0] [0, 0, 1] [0, -1, 0] [0, 0, 30]
 AlecTools_createMoveA()
 AlecTools_createClick ((getViewSize()) / 2) [0, 0, 0] false
@@ -66,19 +66,19 @@ AlecTools_createClick [0, 0] [0, 0, 0] true
 AlecTools_createClick [0, 0] [10, 0, 10] true
 T_check "Align X: turned from the object's axes, its Z kept" (T_near AlecTools_createFrame.row1 (normalize [1, 0, 1]) and T_near AlecTools_createFrame.row3 [0, -1, 0])
 AlecTools_createRightClick()
-AlecTools_createUcs = matrix3 1
+AlecTools_ucs = matrix3 1
 T_check "hotkey file: the create tools' shortcuts are read" ((CB_py "cb_hotkeys()") == true)
 
 -- UCS: kept when the file loads again, A on its plane, 3 points, face, move A
-AlecTools_createUcs = transMatrix [0, 0, 50]
+AlecTools_ucs = transMatrix [0, 0, 50]
 fileIn (AlecTools_path "tools/create/createBox.ms")
 AlecTools_createShapes = AlecCreateBox_shapes()
 AlecTools_createShape = AlecTools_createShapes[1]
-T_check "UCS kept for the next run" (T_near AlecTools_createUcs.row4 [0, 0, 50])
+T_check "UCS kept for the next run" (T_near AlecTools_ucs.row4 [0, 0, 50])
 AlecTools_createOptions = AlecTools_CreateSettings()
-global CB_m = AlecTools_createCornerFrame ((getViewSize()) / 2) [0, 0, 0] false AlecTools_createUcs
+global CB_m = AlecTools_createCornerFrame ((getViewSize()) / 2) [0, 0, 0] false AlecTools_ucs
 T_check "A on the UCS plane" (abs (CB_m.row4.z - 50) < 0.01)
-CB_m = AlecTools_createCornerFrame [0, 0] [10, 10, 0] true AlecTools_createUcs
+CB_m = AlecTools_createCornerFrame [0, 0] [10, 10, 0] true AlecTools_ucs
 T_check "snapped A stays where it snapped" (T_near CB_m.row4 [10, 10, 0] and T_near CB_m.row3 [0, 0, 1])
 AlecTools_createReset()
 AlecTools_createRunning = true
@@ -86,7 +86,7 @@ AlecTools_createPickThree()
 AlecTools_createClick [0, 0] [0, 0, 0] true
 AlecTools_createClick [0, 0] [0, 10, 0] true
 AlecTools_createClick [0, 0] [0, 0, 10] true
-T_check "3 points: UCS" (AlecTools_createSub == undefined and T_near AlecTools_createUcs.row1 [0, 1, 0] and T_near AlecTools_createUcs.row3 [1, 0, 0] and T_near AlecTools_createUcs.row4 [0, 0, 0])
+T_check "3 points: UCS" (AlecTools_createSub == undefined and T_near AlecTools_ucs.row1 [0, 1, 0] and T_near AlecTools_ucs.row3 [1, 0, 0] and T_near AlecTools_ucs.row4 [0, 0, 0])
 AlecTools_createPickThree()
 AlecTools_createClick [0, 0] [0, 0, 0] true
 AlecTools_createClick [0, 0] [10, 0, 0] true
@@ -94,17 +94,21 @@ AlecTools_createClick [0, 0] [20, 0, 0] true
 T_check "3 points on a line: third not taken" (AlecTools_createSub == #three and AlecTools_createSubPoints.count == 2)
 AlecTools_createRightClick()
 AlecTools_createResetUcs()
-T_check "R: world" (AlecTools_createUcs == matrix3 1)
+T_check "R: world" (AlecTools_ucs == matrix3 1)
 AlecTools_createPickFace()
 AlecTools_createClick [3, 3] [0, 0, 0] false
-T_check "face pick on nothing: still picking" (AlecTools_createSub == #face and AlecTools_createUcs == matrix3 1)
+T_check "face pick on nothing: still picking" (AlecTools_createSub == #face and AlecTools_ucs == matrix3 1)
 global CB_target = Box width:200 length:200 height:50 pos:[0, 0, -25]
 global CB_hit = AlecTools_surfaceAt ((getViewSize()) / 2)
 if CB_hit == undefined then T_check "test setup: a face under the view center" false
 else
 (
+	AlecTools_createTrack ((getViewSize()) / 2) [0, 0, 0] false
+	T_check "face pick: the face under the mouse outlined" ((AlecTools_createBuildOverlay()).outline.count == 4)
+	AlecTools_createTrack [3, 3] [0, 0, 0] false
+	T_check "face pick: nothing outlined off the object" ((AlecTools_createBuildOverlay()).outline.count == 0)
 	AlecTools_createClick ((getViewSize()) / 2) [0, 0, 0] false
-	T_check "face pick: UCS on the face" (AlecTools_createSub == undefined and T_near AlecTools_createUcs.row3 (normalize CB_hit[2].dir) and T_near AlecTools_createUcs.row4 CB_hit[2].pos)
+	T_check "face pick: UCS on the face" (AlecTools_createSub == undefined and T_near AlecTools_ucs.row3 (normalize CB_hit[2].dir) and T_near AlecTools_ucs.row4 CB_hit[2].pos)
 )
 delete CB_target
 AlecTools_createResetUcs()

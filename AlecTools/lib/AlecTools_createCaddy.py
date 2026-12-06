@@ -22,13 +22,17 @@ ROWS = [
         ("Y", "", "2 clicks: the Y axis runs along them (Alt+Y: measure)", lambda: rt.AlecTools_createPickAxis(2)),
         ("Z", "", "2 clicks: the Z axis runs along them (Alt+Z: measure)", lambda: rt.AlecTools_createPickAxis(3)),
     ]),
-    ("UCS", [
-        ("A", "auto", "Before the origin: the base on the face under the mouse", lambda: rt.AlecTools_createToggleAutoGrid()),
-        ("F", "face", "UCS from a face: click it", lambda: rt.AlecTools_createPickFace()),
-        ("D", "define", "UCS from 3 clicks: origin, X, a point of the plane", lambda: rt.AlecTools_createPickThree()),
-        ("R", "reset", "UCS back to world", lambda: rt.AlecTools_createResetUcs()),
-    ]),
 ]
+AUTO_CHIP = ("A", "auto", "Before the origin: the base on the face under the mouse", lambda: rt.AlecTools_createToggleAutoGrid())
+# the UCS, shared by the create tools and Polyline (lib/ucs/planeUcs.ms): (key, text, AlecTools_ucsKind, tip)
+UCS_KINDS = [
+    ("R", "world", "world", "The UCS back to World"),
+    ("F", "face", "face", "The UCS on a face: click it"),
+    ("D", "3 points", "three", "The UCS from 3 clicks: the origin, X, a point of the plane"),
+]
+# the drawing plane in the UCS: (text, AlecTools_ucsPlane)
+PLANE_KINDS = [("Top", "top"), ("Front", "front"), ("Left", "left")]
+PLANE_TIP = "The drawing plane in the UCS, as Max's views: Top its XY, Front its XZ, Left its YZ. The UCS stays."
 ORIGIN_CHIPS = [
     ("Q", "move", "After the origin: click the new origin", lambda: rt.AlecTools_createMoveA()),
     ("M", "mid", "2 clicks: the origin in the middle of them", lambda: rt.AlecTools_createPickMid()),
@@ -56,12 +60,19 @@ KEEP_MS = 60
 HELP_DRAG = "    Middle drag on a box: up / down changes it, left / right picks the step (starts at 1)."
 HELP_PICKS = [
     "Align X / Y / Z: 2 clicks, that UCS axis runs along them.",
-    "UCS: A auto (before the origin, on the face under the mouse), F face, D define by 3 points, R reset.",
+    "UCS: A auto (before the origin, on the face under the mouse); R world, F a face, D 3 points.",
+    "Plane: Top, Front, Left of the UCS (its XY, XZ, YZ); the UCS and its axes stay.",
     "    The UCS and the segments are kept until Max closes or Alec Tools reloads.",
     "Origin: Q move it (after the origin), M the middle of 2 clicks, I where 2 lines cross (4 clicks).",
     "    Before the origin M and I set it, after it they move it.",
     "    A pick click off a snap lands on the object's plane.",
 ]
+
+
+# the Max window has the keyboard and no mouse button is down: a caddy that holds the keyboard (create, Polyline) may take it back
+def max_has_keys():
+    down = AlecTools_caddy.button_down(AlecTools_caddy.VK_LBUTTON) or AlecTools_caddy.button_down(AlecTools_caddy.VK_RBUTTON)
+    return QtWidgets.QApplication.activeWindow() == AlecTools_caddy.GetQMaxMainWindow() and not down
 
 
 def help_text(own):
@@ -104,6 +115,16 @@ class Chip(QtWidgets.QPushButton):
         self.setEnabled(enabled)
         key = "disabled" if not enabled else "value" if on else "text"
         self.label.setStyleSheet("color: {};".format(AlecTools_caddy.COLORS[key]))
+
+
+# which UCS and plane buttons are lit: {AlecTools_ucsKind or AlecTools_ucsPlane: bool}; picking: the UCS pick running ("face",
+# "three" or ""), lit instead of the UCS in use
+def ucs_lit(picking):
+    ucs = str(rt.AlecTools_ucsKind).lstrip("#").lower()
+    plane = str(rt.AlecTools_ucsPlane).lstrip("#").lower()
+    lit = dict((kind, kind == (picking or ucs)) for key, text, kind, tip in UCS_KINDS)
+    lit.update((kind, kind == plane) for text, kind in PLANE_KINDS)
+    return lit
 
 
 # a size or segments box: middle drag = the ladder (lib/AlecTools_caddy.py), right click = reset (reset_field)
@@ -230,6 +251,15 @@ class CreateCaddy(AlecTools_caddy.Caddy):
             self.chips[key] = b
             self.calls[key] = call
         self.add_row(label, grid)
+        return grid
+
+    # the UCS row (A, R, F, D) and the Plane row (Top, Front, Left)
+    def ucs_rows(self):
+        calls = {"world": lambda: rt.AlecTools_createResetUcs(), "face": lambda: rt.AlecTools_createPickFace(),
+                 "three": lambda: rt.AlecTools_createPickThree()}
+        self.chip_row("UCS", [AUTO_CHIP] + [(key, text, tip, calls[kind]) for key, text, kind, tip in UCS_KINDS])
+        self.chip_row("Plane", [(text, "", PLANE_TIP, lambda kind=kind: rt.AlecTools_createSetPlane(rt.Name(kind)))
+                                for text, kind in PLANE_KINDS])
 
     def run(self, call):
         call()
@@ -255,6 +285,7 @@ class CreateCaddy(AlecTools_caddy.Caddy):
                 self.set_size(i, value)
         for label, items in ROWS:
             self.chip_row(label, items)
+        self.ucs_rows()
         self.chip_row("Pivot", self.pivot_chips())
         self.chip_row("Origin", ORIGIN_CHIPS)
         self.chip_row("", self.toggle_chips() + [NEW_CHIP])
@@ -288,13 +319,18 @@ class CreateCaddy(AlecTools_caddy.Caddy):
         if self.DIAMETER:
             self.letters[0][0].setText("D" if diameter else "R")
         base = str(rt.AlecTools_createOptions.baseMode).lstrip("#").lower()
-        lit = {"A": bool(rt.AlecTools_createOptions.autoGrid), "F": sub == "face", "D": sub == "three", "R": False,
+        lit = {"A": bool(rt.AlecTools_createOptions.autoGrid),
                "Q": sub == "movea", "M": sub == "mid", "I": sub == "cross", "T": centered, "O": diameter,
                "W": bool(rt.AlecTools_createEven), "H": bool(rt.AlecTools_createHalf), "N": False,
                "B": pivot == 1 and sub != "pivot", "C": pivot == (1 if self.FLAT else 2) and sub != "pivot",
                "V": sub == "pivot" or pivot == 3}
         for i, key in enumerate("XYZ"):
             lit[key] = sub == "axis" and axis == i + 1
+        ucs = ucs_lit(sub if sub in ("face", "three") else "")
+        for key, text, kind, tip in UCS_KINDS:
+            lit[key] = ucs[kind]
+        for text, kind in PLANE_KINDS:
+            lit[text] = ucs[kind]
         for name in self.TYPES:
             lit[name] = name == self.TYPE
         for chip, mode, tip in BASE_MODES:
@@ -418,9 +454,6 @@ class CreateCaddy(AlecTools_caddy.Caddy):
     def set_size(self, i, value):
         AlecTools_caddy.set_quietly(self.lines[i], self.lines[i].setText, "{:g}".format(round(value, 3)))
 
-    def buttons_up(self):
-        return not (AlecTools_caddy.button_down(AlecTools_caddy.VK_LBUTTON) or AlecTools_caddy.button_down(AlecTools_caddy.VK_RBUTTON))
-
     # from the tool after a click: watch that viewport (keep_keys takes the keyboard back)
     def take_keys(self):
         self.view = AlecTools_caddy.view_rect()
@@ -438,7 +471,7 @@ class CreateCaddy(AlecTools_caddy.Caddy):
         tab = AlecTools_caddy.button_down(VK_TAB)
         fresh_tab = tab and not self.tab_was_down
         self.tab_was_down = tab
-        if QtWidgets.QApplication.activeWindow() != AlecTools_caddy.GetQMaxMainWindow() or not self.buttons_up():
+        if not max_has_keys():
             return
         if fresh_tab or (self.view is not None and self.view.contains(QtGui.QCursor.pos())):
             self.grab_keys(first=fresh_tab)

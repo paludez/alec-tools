@@ -3,7 +3,7 @@
 fileIn (getFilenamePath (getThisScriptFilename()) + "dimension_common.ms")
 
 global D_snapFrozen = snapMode.toFrozen
-AlecTools_createUcs = matrix3 1
+AlecTools_ucs = matrix3 1
 viewport.setType #view_top
 global D_top = viewport.getTM()
 viewport.setType #view_front
@@ -20,10 +20,10 @@ D_pl = AlecDimension_planeFor 1 [5, 6, 7] (viewport.getTM())
 T_check "plane grid: the Front view's grid faces the view" (D_at D_pl.row3 -D_y and D_at D_pl.row1 D_x and D_at D_pl.row4 [5, 6, 7])
 D_pl = AlecDimension_planeFor 3 [1, 2, 3] D_front
 T_check "plane view: square to the view, X right" (D_at D_pl.row3 -D_y and D_at D_pl.row1 D_x and D_at D_pl.row2 D_z)
-AlecTools_createUcs = (rotateXMatrix 90)
+AlecTools_ucs = (rotateXMatrix 90)
 D_pl = AlecDimension_planeFor 1 [0, 0, 0] D_front
 T_check "plane grid: a turned create UCS is used, facing the view" (abs (dot D_pl.row3 D_y) > 0.999 and dot D_pl.row3 (AlecDimension_toEye D_front) > 0)
-AlecTools_createUcs = matrix3 1
+AlecTools_ucs = matrix3 1
 D_pl = AlecDimension_planeFrame D_x [3, 0, 0]
 T_check "plane frame: wall, upright axes" (D_at D_pl.row2 D_z and D_at D_pl.row1 D_y and D_at D_pl.row3 D_x)
 
@@ -41,7 +41,7 @@ viewport.setType #view_top
 AlecDimension_session = undefined
 AlecDimension_kind = #linear
 AlecDimension_section = "DimensionLinear"
-AlecDimension_createReset 1 2
+AlecDimension_createReset 1 2 0
 D_click [0, 0, 10]
 D_hover [100, 30, 25]
 T_check "create: overlay while picking P2, no object" (AlecDimension_overlay.lines.count > 0 and (D_dims()).count == 0)
@@ -71,7 +71,7 @@ D_click [210, 0, 0]
 delete (D_dims())
 
 -- create: 3 points plane, face plane, cancel
-AlecDimension_createReset 4 1
+AlecDimension_createReset 4 1 0
 D_click [0, 0, 0]
 D_click [100, 0, 0]
 D_click [200, 0, 0]
@@ -83,7 +83,7 @@ D_click [90, 70, 0]
 T_check "3 points: points moved onto the plane" (D_at AlecDimension_frame.row4 [10, 0, 0] and T_near AlecDimension_placed[1][2].x 80)
 AlecDimension_removePreview()
 T_check "cancel create: preview gone, snaps back" ((D_dims()).count == 0 and snapMode.toFrozen == D_snapFrozen)
-AlecDimension_createReset 2 1
+AlecDimension_createReset 2 1 0
 T_check "face: asks for the face first" (AlecDimension_stage == #face)
 global D_box = Box length:100 width:100 height:50
 viewport.setType #view_top

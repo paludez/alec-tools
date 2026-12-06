@@ -14,7 +14,7 @@ global CB_spans = fn spans lo hi =
 )
 
 fileIn (AlecTools_path "tools/create/createBox.ms")
-global CB_saved = #(AlecTools_createUcs, AlecTools_recallSettings "Create" (AlecTools_CreateSettings()), deepCopy AlecCreateBox_segs)
+global CB_saved = #(AlecTools_ucs, AlecTools_recallSettings "Create" (AlecTools_CreateSettings()), deepCopy AlecCreateBox_segs)
 
 python.Execute @"
 import re
@@ -52,7 +52,8 @@ cb_timer.timeout.connect(lambda: rt.CB_tick())
 AlecTools_createShapes = AlecCreateBox_shapes()
 AlecTools_createShape = AlecTools_createShapes[1]
 AlecTools_createOptions = AlecTools_CreateSettings()
-AlecTools_createUcs = matrix3 1
+AlecTools_ucs = matrix3 1
+AlecTools_ucsPlane = #top
 AlecTools_createReset()
 global CB_count = objects.count
 global CB_made
@@ -61,7 +62,7 @@ global CB_made
 global CB_finish = fn finish =
 (
 	AlecTools_closeCaddy()
-	AlecTools_createUcs = CB_saved[1]
+	AlecTools_ucs = CB_saved[1]
 	AlecTools_createOptions = CB_saved[2]
 	AlecTools_rememberSettings "Create" CB_saved[2]
 	AlecCreateBox_segs = CB_saved[3]

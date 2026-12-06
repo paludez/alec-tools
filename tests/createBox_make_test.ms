@@ -12,7 +12,7 @@ T_check "screen point of a world point is where the mouse ray goes" (length (cro
 global CB_axes0 = #([1, 0, 0], [0, 1, 0], [0, 0, 1])
 for i = 1 to 3 do for d in #([1, 1, 0], [0, 0, 1], [1, 0, 0], [0.3, -2, 5]) do
 (
-	local a = AlecTools_createWithAxis CB_axes0 i d
+	local a = AlecTools_ucsWithAxis CB_axes0 i d
 	local tl = "withAxis " + i as string + " " + d as string
 	T_check (tl + " picked axis exact") (T_near a[i] (normalize d))
 	T_check (tl + " orthonormal") (abs (dot a[1] a[2]) < 1e-4 and abs (dot a[2] a[3]) < 1e-4 and abs (dot a[1] a[3]) < 1e-4 and abs (length a[1] - 1) < 1e-4 and abs (length a[2] - 1) < 1e-4)
@@ -40,7 +40,7 @@ T_check "make center: pivot, still a Box" (T_near CB_b.pos [-5, 40, -5] and clas
 CB_bb = CB_bounds CB_b (matrix3 1)
 T_check "make center: bounds unchanged" (T_near CB_bb[1] [-20, 20, -10] and T_near CB_bb[2] [10, 60, 0])
 delete CB_b
-global CB_axesR = AlecTools_createWithAxis CB_axes0 1 [1, 1, 0.5]
+global CB_axesR = AlecTools_ucsWithAxis CB_axes0 1 [1, 1, 0.5]
 global CB_frameR = matrix3 CB_axesR[1] CB_axesR[2] CB_axesR[3] [5, 5, 5]
 AlecTools_createPivot = [1, 1, 1]
 CB_b = AlecTools_createMake CB_frameR [30, -40, 10]
@@ -58,9 +58,9 @@ AlecCreateBox_segs = #(1, 1, 1)
 
 -- the mouse on the plane, the height
 global CB_plane = matrix3 [1, 0, 0] [0, 1, 0] [0, 0, 1] [0, 0, 10]
-global CB_p = AlecTools_createPlanePoint CB_plane ((getViewSize()) / 2) [0, 0, 0] false
+global CB_p = AlecTools_ucsPlanePoint CB_plane ((getViewSize()) / 2) [0, 0, 0] false
 T_check "planePoint: ray meets the plane" (abs (CB_p.z - 10) < 0.01)
-T_check "planePoint: snapped point moved onto it" (T_near (AlecTools_createPlanePoint CB_plane [0, 0] [5, 5, 30] true) [5, 5, 10])
+T_check "planePoint: snapped point moved onto it" (T_near (AlecTools_ucsPlanePoint CB_plane [0, 0] [5, 5, 30] true) [5, 5, 10])
 T_check "heightAt: snapped" (abs ((AlecTools_createHeightAt CB_plane [10, 10, 0] [0, 0] [0, 0, 25] true) - 15) < 0.01)
 
 CB_finish()

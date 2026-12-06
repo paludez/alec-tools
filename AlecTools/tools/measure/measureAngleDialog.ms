@@ -241,7 +241,7 @@ fn AlecMeasureAngle_pickPlaneTool =
 fn AlecMeasureAngle_pickPlane method =
 (
 	AlecMeasureAngle_planeBy = method
-	AlecTools_withSnaps AlecMeasureAngle_pickPlaneTool on:(method == #points or snapMode.active)
+	AlecTools_withSnaps AlecMeasureAngle_pickPlaneTool
 	AlecMeasureAngle_planeNormal
 )
 

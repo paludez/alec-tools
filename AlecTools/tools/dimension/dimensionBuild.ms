@@ -1,6 +1,7 @@
 -- Dimension build: a dimension is one Editable Poly rebuilt from its custom attribute (never edited by hand).
 -- Its transform is the plane, Z the normal; its points are plane-local. Linear: origin P1, X along the dimension. Angle: origin
--- the vertex, X along side 1. Radius and diameter: origin the center.
+-- the vertex, X along side 1. Radius and diameter: origin the center. Baseline (ordinate: level marks, baseline: stacked lines):
+-- origin the 0 point, X along the measure, every further point measured from it.
 -- Styles live as JSON in the attribute of one frozen Point helper ("Dimension Settings"), found by its attribute; a merge that brings
 -- another one combines them (lib/dimensionMerge.ms).
 -- A dimension keeps the style it was last built with (resolved), so it still rebuilds when the style or the helper is gone.
@@ -10,11 +11,13 @@ global AlecDimension_def = attributes "AlecDimension" version:1 attribID:#(0x5a1
 (
 	parameters main
 	(
-		dimKind type:#string default:"linear"        -- linear, angle, radius, diameter
+		dimKind type:#string default:"linear"        -- linear, angle, radius, diameter, ordinate, baseline
 		styleName type:#string default:"Standard"
-		pts type:#point3Tab tabSizeVariable:true     -- linear: P1, P2; angle: vertex, side 1, side 2; radius: center, leader point
-		offset type:#float default:0.0               -- linear: Y of the dimension line; angle: arc radius; radius: center to text
-		direction type:#integer default:1            -- linear: 1 aligned, 2 horizontal, 3 vertical; angle: which of the 4
+		pts type:#point3Tab tabSizeVariable:true     -- linear: P1, P2; angle: vertex, side 1, side 2; radius: center, leader point;
+		                                             --   ordinate, baseline: the 0 point, then the measured points
+		offset type:#float default:0.0               -- linear: Y of the dimension line; angle: arc radius; radius: center to text;
+		                                             --   ordinate: Y of the base line; baseline: Y of the first line
+		direction type:#integer default:1            -- linear: 1 aligned, 2 X, 3 Y (the plane's axes); angle: which of the 4
 		overrides type:#string default:"{}"          -- JSON of style values set on this dimension
 		overridesOn type:#stringTab tabSizeVariable:true  -- the override keys in use
 		lineMult type:#float default:1.0
@@ -530,18 +533,28 @@ fn AlecDimension_angleArc u v which =
 	#(atan2 a[1].y a[1].x, sweep, a, b)
 )
 
+-- linear, angle, radius or baseline: radius and diameter are one group, ordinate and baseline another
+fn AlecDimension_group kind = case kind of
+(
+	"linear": #linear
+	"angle": #angle
+	"ordinate": #baseline
+	"baseline": #baseline
+	default: #radius
+)
+
 -- the direction (dimension-local) of the line the text of a dimension sits on: the dimension line, the arc's tangent at its middle
 -- (its Y away from the vertex), the leader
-fn AlecDimension_textAlong kind pts direction = case kind of
+fn AlecDimension_textAlong kind pts direction = case (AlecDimension_group kind) of
 (
-	"linear": [1, 0, 0]
-	"angle":
+	#angle:
 	(
 		local arc = AlecDimension_angleArc pts[2] pts[3] direction
 		local m = AlecDimension_dirAt (arc[1] + arc[2] / 2)
 		[m.y, -m.x, 0]
 	)
-	default: normalize pts[2]
+	#radius: normalize pts[2]
+	default: [1, 0, 0]
 )
 
 -- a strip of width w along the arc of radius r from angle a0 to a1
@@ -649,10 +662,80 @@ fn AlecDimension_buildRadius node ca st sz =
 	AlecDimension_textOn node ca st sz t (d * cx) d
 )
 
--- material
+-- baseline
 
--- "#RRGGBB" as a color
-fn AlecDimension_hexColor s = color (bit.hexAsInt (substring s 2 2)) (bit.hexAsInt (substring s 4 2)) (bit.hexAsInt (substring s 6 2))
+-- what one line of a stacked baseline reads from its dimension: the points from 0 to one point, its line, the text settings
+struct AlecDimension_Piece (pts, offset, textOverride, prefix, suffix, textRotate, textFlip, textTilt)
+
+-- a level mark: a triangle with its point at p (local), opening toward side (+1 / -1 in Y); filled for the 0 point
+fn AlecDimension_addLevelMark node p side filled sz =
+(
+	local h = sz.endSize
+	local a = [p.x - 0.6 * h, p.y + side * h, 0]
+	local b = [p.x + 0.6 * h, p.y + side * h, 0]
+	if filled then AlecDimension_addPoly node #(p, a, b)
+	else for e in #(#(p, a), #(a, b), #(b, p)) do AlecDimension_addStrip node e[1] e[2] sz.lineT
+)
+
+-- a level's value: signed, the 0 point as plus-minus 0
+fn AlecDimension_levelText x st =
+	(if abs x < AlecTools_tiny then bit.intAsChar 177 else if x > 0 then "+" else "-") + AlecDimension_formatLength (abs x) st
+
+-- the side of the points the lines are on: +1 or -1 in Y
+fn AlecDimension_lineSide ca = if ca.offset >= ca.pts[1].y then 1 else -1
+
+-- the space from a level mark's point to its text
+fn AlecDimension_markReach sz = 0.6 * sz.endSize + sz.gap
+
+-- one point of an ordinate: its extension line, its level mark (filled for 0) and its text; gives #(text node, matrix)
+fn AlecDimension_ordinatePoint node ca st sz p filled =
+(
+	local y = ca.offset
+	local side = AlecDimension_lineSide ca
+	if abs (y - p.y) > sz.exo do AlecDimension_addStrip node [p.x, p.y + side * sz.exo, 0] [p.x, y, 0] sz.lineT
+	AlecDimension_addLevelMark node [p.x, y, 0] side filled sz
+	local t = AlecDimension_textNode (AlecDimension_text ca (AlecDimension_levelText p.x st)) st sz
+	AlecDimension_textOn node ca st sz t [p.x + (AlecDimension_markReach sz) + (AlecDimension_textWidth t) / 2, y, 0] [1, 0, 0]
+)
+
+-- ordinate: one base line, a level mark and the signed distance from 0 at every point; gives #(text node, matrix) per point
+fn AlecDimension_buildOrdinate node ca st sz =
+(
+	local xs = for p in ca.pts collect p.x
+	local reach = AlecDimension_markReach sz
+	AlecDimension_addStrip node [(amin xs) - reach, ca.offset, 0] [(amax xs) + reach, ca.offset, 0] sz.lineT
+	for k = 1 to ca.pts.count collect AlecDimension_ordinatePoint node ca st sz ca.pts[k] (k == 1)
+)
+
+-- the space between the lines of a stacked baseline
+fn AlecDimension_stackStep sz = sz.height + 2 * sz.gap + sz.exe
+
+fn AlecDimension_byDistance a b = if abs a.x < abs b.x then -1 else if abs a.x > abs b.x then 1 else 0
+
+-- line k of a stacked baseline in style st: a linear dimension from 0 to p, k - 1 steps out. Gives #(text node, matrix)
+fn AlecDimension_stackLine node ca st sz p k =
+(
+	local piece = AlecDimension_Piece pts:#(ca.pts[1], p) offset:(ca.offset + (AlecDimension_lineSide ca) * (k - 1) * (AlecDimension_stackStep sz)) 		textOverride:ca.textOverride prefix:ca.prefix suffix:ca.suffix textRotate:ca.textRotate textFlip:ca.textFlip textTilt:ca.textTilt
+	AlecDimension_buildLinear node piece st sz
+)
+
+-- stacked: a linear dimension from 0 to every point, the nearest on the first line, each further one a step out; the 0 point's
+-- extension line ends in a level mark; gives #(text node, matrix) per point
+fn AlecDimension_buildBaseline node ca st sz =
+(
+	local others = for i = 2 to ca.pts.count collect ca.pts[i]
+	qsort others AlecDimension_byDistance
+	local n = others.count
+	local side = AlecDimension_lineSide ca
+	AlecDimension_addLevelMark node [ca.pts[1].x, ca.offset + side * ((n - 1) * (AlecDimension_stackStep sz) + sz.exe), 0] side true sz
+	-- only the last line draws the 0 point's extension line
+	local hide = Dictionary #string
+	hide["hideExt1"] = true
+	local hidden = AlecDimension_merge st hide
+	for k = 1 to n collect AlecDimension_stackLine node ca (if k == n then st else hidden) sz others[k] k
+)
+
+-- material
 
 -- a swatch color (sRGB) in the rendering space (OCIO modes), 0-255
 fn AlecDimension_renderColor c =
@@ -679,7 +762,7 @@ fn AlecDimension_material hex =
 		m.specular_weight = 0
 		m.emission_weight = 1
 		m.emission_luminance = 1000
-		m.emission_color = AlecDimension_renderColor (AlecDimension_hexColor hex)
+		m.emission_color = AlecDimension_renderColor (AlecTools_hexColor hex)
 		m
 	)
 )
@@ -699,19 +782,24 @@ fn AlecDimension_build node helper:true base:undefined =
 	local sz = AlecDimension_sizes st ca
 	local n = polyop.getNumVerts node
 	if n > 0 do polyop.deleteVerts node #{1..n}
-	local text = case ca.dimKind of
+	local texts = case ca.dimKind of
 	(
-		"linear": AlecDimension_buildLinear node ca st sz
-		"angle": AlecDimension_buildAngle node ca st sz
-		default: AlecDimension_buildRadius node ca st sz
+		"linear": #(AlecDimension_buildLinear node ca st sz)
+		"angle": #(AlecDimension_buildAngle node ca st sz)
+		"ordinate": AlecDimension_buildOrdinate node ca st sz
+		"baseline": AlecDimension_buildBaseline node ca st sz
+		default: #(AlecDimension_buildRadius node ca st sz)
 	)
 	if sz.depth > 0 do
 	(
 		addModifier node (Shell innerAmount:0 outerAmount:sz.depth)
 		convertToPoly node
 	)
-	text[1].transform = text[2] * node.transform
-	polyop.attach node text[1]
+	for t in texts do
+	(
+		t[1].transform = t[2] * node.transform
+		polyop.attach node t[1]
+	)
 	ca.resolved = AlecDimension_toJson base
 	if helper do AlecDimension_settingsNode()
 	node.material = AlecDimension_material st["color"]

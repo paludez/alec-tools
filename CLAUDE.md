@@ -14,14 +14,15 @@ Check real class names in Max before using them, and do not assume both renderer
 ```
 AlecTools/            payload, what gets installed
   core/               AlecTools_core.ms: AlecTools_root, AlecTools_path, AlecTools_load, AlecTools_reload
-  lib/                shared helpers (AlecTools_*), loaded before the macros
+  lib/                shared helpers (AlecTools_*), loaded before the macros, in file-name order (folders too: lib/ucs/ the shared UCS)
   tools/              the tools' logic, loaded on demand by their macros, one folder per macro group:
-                      create, transform, measure, dimension, material, convert, setup (toolbar, settings), scene (layers, visibility)
+                      create, transform, measure, dimension, material, convert, setup (toolbar, settings), scene (layers, visibility), ucs
   macros/             thin .mcr files: buttons and shortcuts only, they call into tools/
 installer/            AlecTools_Load.ms (startup loader), AlecTools_install.ms + mzp.run
 tests/                *_test.ms, run inside Max, print PASS/FAIL
 tools/build_mzp.ps1   builds AlecTools.mzp in the repo root (build.bat)
 docs/                 patterns/, verified/ (one file per topic), lib-index.md
+planning/             plans with phases: PLAN_<tool>.md + PROGRESS_<tool>.md; read planning/planning_readme.md only when the user asks for a plan with phases or says "Continue planning/PLAN_<tool>.md"
 alec-docs/            the user's own notes, off limits unless asked
 ```
 

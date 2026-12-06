@@ -46,7 +46,7 @@ class BBoxCaddy(AlecTools_caddy.Caddy):
         self.layer = self.add_toggle("", "Layer \"BBox helpers\"", s.useLayer, self.store)
         self.copy.setToolTip("A tight cage, plus a copy of it with the offset")
         self.layer.setToolTip("On: the cages go into the \"BBox helpers\" layer. Off: into the layer of their object")
-        self.add_footer_button("reset", "Reset", "Back to the defaults", self.reset)
+        self.add_reset("Reset: back to the defaults", self.reset)
         self.add_help(HELP)
         self.show_anchor()
 

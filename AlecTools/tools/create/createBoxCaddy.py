@@ -22,7 +22,7 @@ class Box(BoxTool):
     TOGGLES = [("W", "cube", "Y and Z follow X"), CENTER]
     HEIGHT_FIELD = 2
     HELP = AlecTools_createCaddy.help_text([
-        "Click: the origin, the opposite corner, the height (snaps on).",
+        "Click: the origin, the opposite corner, the height (snaps: S).",
         "Size: typed negative = toward the minus side. Alt+X / Y / Z: 2 clicks, their distance.",
         "W: cube, Y and Z follow X. T: the first click is the middle of the base.",
         "Pivot (from the origin on): B base, C center, V pick:",
@@ -39,7 +39,7 @@ class Plane(BoxTool):
     TOGGLES = [SQUARE, CENTER]
     MEASURE_AXES = 2
     HELP = AlecTools_createCaddy.help_text([
-        "Click: the origin, the opposite corner (snaps on).",
+        "Click: the origin, the opposite corner (snaps: S).",
         "Size: typed negative = toward the minus side. Alt+X / Y: 2 clicks, their distance.",
         "W: square, Y follows X. T: the first click is the middle.",
         "Pivot (from the origin on): C center, V pick " + PIVOT_PLACES,
@@ -54,7 +54,7 @@ class Rectangle(AlecTools_createCaddy.Spline, BoxTool):
     TOGGLES = [SQUARE, CENTER]
     DEFINED_FIELD = 2
     HELP = AlecTools_createCaddy.help_text([
-        "Click: the origin, the opposite corner (snaps on); then Rad takes the keys.",
+        "Click: the origin, the opposite corner (snaps: S); then Rad takes the keys.",
         "Size: X, Y, Rad the corner radius (at most half a side, kept for the next one). Steps: 0 to 100.",
         "Alt+X / Y / Z: 2 clicks, their distance is X, Y, Rad. W: square, Y follows X. T: the first click is the middle.",
         "Pivot (from the origin on): C center, V pick a corner, an edge middle or the center.",

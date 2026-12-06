@@ -1,17 +1,11 @@
 -- Picking the faces, edges and straight lines under the mouse (Measure Angle's edges and faces, the create tools' TTR / TTT lines).
---   A mesh face: the object under the mouse with its world mesh and a ray grid, the last 2 objects kept (AlecTools_freePick ends it).
+--   A mesh face: the object under the mouse with its world mesh and a ray grid (AlecTools_usePick, objectSnap.ms; AlecTools_freePick ends it).
 --   A line: a real edge (not a hidden diagonal) of Editable Poly, Edit Poly or Editable Mesh, or a straight segment of a Line or
 --   Editable Spline without modifiers, near the mouse on screen.
--- Named to load after nodes.ms and overlay.ms.
+-- Named to load after nodes.ms, objectSnap.ms and overlay.ms.
 
-global AlecTools_pickCache = #()           -- #(node, world mesh, ray grid) each, most recent first
 global AlecTools_splineLinesCache = undefined -- the straight spline segments of the scene, #(a, b) each, world
-
-fn AlecTools_freePickEntry e =
-(
-	e[3].free()
-	delete e[2]
-)
+global AlecTools_linePickPixels = 15         -- an edge or spline segment this near the mouse is picked (TTR / TTT, Polyline)
 
 fn AlecTools_freePick =
 (
@@ -20,38 +14,9 @@ fn AlecTools_freePick =
 	AlecTools_splineLinesCache = undefined
 )
 
--- the cache entry of node, made when missing (the oldest of 2 freed)
-fn AlecTools_usePick node =
+-- the face of hit (AlecTools_surfaceAt screenPoint) as #(hit pos, face index, world mesh), or undefined
+fn AlecTools_faceOfHit hit screenPoint =
 (
-	local k = 0
-	for i = 1 to AlecTools_pickCache.count where AlecTools_pickCache[i][1] == node do k = i
-	local e
-	if k > 0 then
-	(
-		e = AlecTools_pickCache[k]
-		deleteItem AlecTools_pickCache k
-	)
-	else
-	(
-		local grid = RayMeshGridIntersect()
-		grid.Initialize 10
-		grid.addNode node
-		grid.buildGrid()
-		e = #(node, snapshotAsMesh node, grid)
-		if AlecTools_pickCache.count == 2 do
-		(
-			AlecTools_freePickEntry AlecTools_pickCache[2]
-			deleteItem AlecTools_pickCache 2
-		)
-	)
-	insertItem e AlecTools_pickCache 1
-	e
-)
-
--- the face under a screen point as #(hit pos, face index, world mesh), or undefined
-fn AlecTools_faceAt screenPoint =
-(
-	local hit = AlecTools_surfaceAt screenPoint
 	if hit == undefined then undefined
 	else
 	(
@@ -62,6 +27,9 @@ fn AlecTools_faceAt screenPoint =
 		else #(hit[2].pos, grid.getHitFace (grid.getClosestHit()), e[2])
 	)
 )
+
+-- the face under a screen point as #(hit pos, face index, world mesh), or undefined
+fn AlecTools_faceAt screenPoint = AlecTools_faceOfHit (AlecTools_surfaceAt screenPoint) screenPoint
 
 -- the edges of a mesh triangle as #(a, b) each, world space; only the real ones (not hidden diagonals) when realOnly
 fn AlecTools_triangleEdges m face realOnly:false =
@@ -80,12 +48,8 @@ fn AlecTools_faceEdges m face =
 	if edges.count == 0 then AlecTools_triangleEdges m face else edges
 )
 
-fn AlecTools_segmentDistance p a b =
-(
-	local ab = b - a
-	local t = amax 0.0 (amin 1.0 ((dot (p - a) ab) / (dot ab ab)))
-	distance p (a + ab * t)
-)
+-- the real edges of the polygon hit (AlecTools_surfaceAt screenPoint) lies on, #() for none
+fn AlecTools_hitOutline hit screenPoint = (local f = AlecTools_faceOfHit hit screenPoint; if f == undefined then #() else AlecTools_faceEdges f[3] f[2])
 
 -- the face under a screen point as #(hit pos, its normal, the real edges of its polygon), or undefined
 fn AlecTools_faceUnder screenPoint =

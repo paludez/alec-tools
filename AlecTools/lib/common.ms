@@ -81,6 +81,17 @@ fn AlecTools_overCaddy = (python.import "AlecTools_caddy").over_caddy()
 -- a short message in the viewport (2 s)
 fn AlecTools_hint text = (python.import "AlecTools_caddy").show_hint text
 
+-- the command panel on Create while a tool rebuilds objects (the Modify tab redraws for every change, which makes it slow);
+-- gives the tab it was on, for AlecTools_restorePanel
+fn AlecTools_createPanel =
+(
+	local was = getCommandPanelTaskMode()
+	if was != #create do setCommandPanelTaskMode #create
+	was
+)
+
+fn AlecTools_restorePanel was = if was != undefined and getCommandPanelTaskMode() != was do setCommandPanelTaskMode was
+
 -- true when something is selected; else shows "Select objects first" for 2 s
 fn AlecTools_hasSelection =
 (
@@ -140,16 +151,15 @@ fn AlecTools_switchTool section file call =
 	)
 )
 
--- the snap toggle, rubber band and marker put back as AlecTools_withSnaps found them
-fn AlecTools_restoreSnaps was = (snapMode.active = was[1]; snapMode.displayRubberBand = was[2]; snapMode.display = was[3])
+-- the rubber band and marker put back as AlecTools_withSnaps found them
+fn AlecTools_restoreSnaps was = (snapMode.displayRubberBand = was[1]; snapMode.display = was[2])
 
--- runs f (a function that picks or starts a tool) with Max's snap toggle set to on: and its rubber band off, and puts them back after,
--- also when f stops with an error. ownMark: Max's snap marker hidden too, for a tool that draws its own (overlay snap): Max's marker
--- can sit on another snap than the point the tool gets (a vertex caught, the marker on the middle of an edge)
-fn AlecTools_withSnaps f on:true ownMark:false =
+-- runs f (a function that picks or starts a tool) with Max's snap rubber band off, and puts it back after, also when f stops with
+-- an error. The snap toggle stays Max's (S): off stays off. ownMark: Max's snap marker hidden too, for a tool that draws its own
+-- (overlay snap): Max's marker can sit on another snap than the point the tool gets (a vertex caught, the marker on the middle of an edge)
+fn AlecTools_withSnaps f ownMark:false =
 (
-	local was = #(snapMode.active, snapMode.displayRubberBand, snapMode.display)
-	snapMode.active = on
+	local was = #(snapMode.displayRubberBand, snapMode.display)
 	-- Max's own rubber band would draw a line from the first picked point to the mouse, over the tool's own lines
 	snapMode.displayRubberBand = false
 	if ownMark do snapMode.display = false
@@ -158,8 +168,64 @@ fn AlecTools_withSnaps f on:true ownMark:false =
 	result
 )
 
--- in a tool's handler: p (its worldPoint) when a snap caught the mouse, else undefined
-fn AlecTools_snapPoint p = if snapMode.hit == true then p
+global AlecTools_snapsWere = undefined -- the snap toggle before a pick on the real mouse turned it off
+
+-- a pick on the real mouse: snaps off until AlecTools_snapsBack
+fn AlecTools_snapsOff =
+(
+	if AlecTools_snapsWere == undefined do AlecTools_snapsWere = snapMode.active
+	snapMode.active = false
+)
+
+fn AlecTools_snapsBack =
+(
+	if AlecTools_snapsWere != undefined do snapMode.active = AlecTools_snapsWere
+	AlecTools_snapsWere = undefined
+)
+
+-- in a tool's handler: the snap that caught the mouse, undefined for none. A tool's viewPoint and worldPoint are moved onto the snap,
+-- also onto one far from the cursor (snapMode.hit still true), so only a snap within the snap radius of the real cursor (mouse.pos)
+-- counts; a tool's rays start at mouse.pos, not viewPoint. p is the tool's worldPoint: snapMode.worldHitpoint can hold another vertex
+fn AlecTools_snapPoint p =
+(
+	if snapMode.hit == true do
+	(
+		gw.setTransform (matrix3 1)
+		local s = gw.transPoint p
+		if distance [s.x, s.y] mouse.pos <= snapMode.snapRadius then p
+	)
+)
+
+-- where the screen ray at viewPt meets the plane through o with normal n; undefined when the view looks along it or the plane is behind
+fn AlecTools_rayOnPlane viewPt o n =
+(
+	local r = mapScreenToWorldRay viewPt
+	local den = dot r.dir n
+	local t = if abs den < 1e-6 then -1 else (dot (o - r.pos) n) / den
+	if t > 0 then r.pos + r.dir * t
+)
+
+-- the point on the construction plane under the real cursor, or p when there is none
+fn AlecTools_cursorOnPlane p =
+(
+	local cp = getCPTM()
+	local q = AlecTools_rayOnPlane mouse.pos cp.row4 cp.row3
+	if q == undefined then p else q
+)
+
+fn AlecTools_worldFromSnap w p = if w != undefined then w else if snapMode.hit == true then AlecTools_cursorOnPlane p else p
+
+-- in a tool's handler: the point it works with for its worldPoint p, the snap near the cursor, else the cursor on the
+-- construction plane when Max moved p onto a snap far from it, else p
+fn AlecTools_snappedWorld p = AlecTools_worldFromSnap (AlecTools_snapPoint p) p
+
+-- in a tool's handler: f viewPt worldPt snapped for its worldPoint p, the snap looked up once; gives what f gives
+fn AlecTools_atCursor f p =
+(
+	local w = AlecTools_snapPoint p
+	f mouse.pos (AlecTools_worldFromSnap w p) (w != undefined)
+)
+
 
 -- the renderers installed on this machine (the work laptop may lack one)
 fn AlecTools_hasVRay = VRayMtl != undefined

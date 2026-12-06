@@ -40,7 +40,7 @@ class MeasureAngleCaddy(AlecTools_caddy.Caddy):
         self.what = self.add_choice("Measure", WHAT, saved[0], 3, self.store)
         self.plane = self.add_choice("Plane", PLANES, saved[1], 3, self.store)
         self.result = self.add_result()
-        self.add_footer_button("reset", "Reset", "Back to the defaults", self.reset)
+        self.add_reset("Reset: back to the defaults", self.reset)
         self.add_help(HELP)
         # the running command writes the angle here itself (AlecMeasureAngle_showResult); the last one stays after it ends
 

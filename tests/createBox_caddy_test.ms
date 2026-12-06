@@ -36,7 +36,7 @@ CB_py "cb_key(QtCore.Qt.Key_M, 'm')"
 AlecTools_createRightClick()
 T_check "right click in a pick: the pick ends, the caddy stays" (AlecTools_createSub == undefined and AlecTools_caddyOpen == "CreateBox")
 CB_py "cb_key(QtCore.Qt.Key_D, 'd')"
-T_check "D: define by 3 points, its chip lit" (AlecTools_createSub == #three and (CB_py "rt.CB_value = cb_caddy().chips['D'].isChecked()") == true)
+T_check "D: define by 3 points, its chip lit" (AlecTools_createSub == #three and (CB_py "rt.CB_value = cb_caddy().chips['D'].isChecked() and not cb_caddy().chips['R'].isChecked()") == true)
 AlecTools_createRightClick()
 CB_py "cb_key(QtCore.Qt.Key_M, 'm')"
 T_check "M: mid pick, its chip lit" (AlecTools_createSub == #mid and (CB_py "rt.CB_value = cb_caddy().chips['M'].isChecked()") == true)
@@ -44,9 +44,16 @@ AlecTools_createRightClick()
 CB_py "cb_key(QtCore.Qt.Key_I, 'i')"
 T_check "I: intersection pick, its chip lit" (AlecTools_createSub == #cross and (CB_py "rt.CB_value = cb_caddy().chips['I'].isChecked()") == true)
 AlecTools_createRightClick()
-AlecTools_createUcs = transMatrix [0, 0, 10]
+AlecTools_ucs = transMatrix [0, 0, 10]
 CB_py "cb_key(QtCore.Qt.Key_R, 'r')"
-T_check "R: UCS world" (AlecTools_createUcs == matrix3 1)
+T_check "R: UCS world" (AlecTools_ucs == matrix3 1 and AlecTools_ucsKind == #world)
+CB_py "cb_caddy().chips['Front'].click()"
+T_check "Plane Front: the UCS stays, Front and R lit" (AlecTools_ucs == matrix3 1 and AlecTools_ucsPlane == #front and (CB_py "rt.CB_value = cb_caddy().chips['Front'].isChecked() and cb_caddy().chips['R'].isChecked()") == true)
+T_check "Plane Front: the box's plane is world XZ" (T_near (AlecTools_createPlane()).row3 [0, -1, 0])
+CB_py "cb_caddy().chips['Left'].click()"
+T_check "Plane Left: world YZ" (T_near (AlecTools_ucsDrawFrame()).row3 [-1, 0, 0] and AlecTools_ucsPlane == #left)
+CB_py "cb_caddy().chips['Top'].click()"
+CB_py "cb_key(QtCore.Qt.Key_R, 'r')"
 AlecTools_createClick [0, 0] [0, 0, 0] true
 AlecTools_createClick [0, 0] [20, 20, 0] true
 T_check "after B: Z takes the keys" ((CB_py "rt.CB_value = cb_caddy().current") == 2)

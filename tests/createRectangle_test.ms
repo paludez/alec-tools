@@ -12,7 +12,7 @@ global CR_hatch = fn hatch = for l in (AlecTools_createBuildOverlay()).lines whe
 global CR_inside = fn inside p lo hi r = distance p [amax (lo.x + r) (amin p.x (hi.x - r)), amax (lo.y + r) (amin p.y (hi.y - r)), 0] <= r + 0.01
 
 fileIn (AlecTools_path "tools/create/createBox.ms")
-global CR_saved = #(AlecTools_createUcs, AlecTools_recallSettings "Create" (AlecTools_CreateSettings()), deepCopy AlecCreateRectangle_segs)
+global CR_saved = #(AlecTools_ucs, AlecTools_recallSettings "Create" (AlecTools_CreateSettings()), deepCopy AlecCreateRectangle_segs)
 
 python.Execute @"
 import json
@@ -66,7 +66,8 @@ T_check "saved toolbar: the one-type macros go" ((CR_py "cr_toolbar()") == true)
 AlecTools_createShapes = AlecCreateBox_shapes()
 AlecTools_createShape = AlecTools_createShapes[3]
 AlecTools_createOptions = AlecTools_CreateSettings()
-AlecTools_createUcs = matrix3 1
+AlecTools_ucs = matrix3 1
+AlecTools_ucsPlane = #top
 AlecCreateRectangle_segs = #(6)
 AlecTools_createReset()
 
@@ -81,8 +82,8 @@ T_check "make: bounds" (T_near CR_bb[1] [-30, 20, 0] and T_near CR_bb[2] [10, 40
 delete CR_r
 AlecTools_createPivot = [1, 1, 0]
 AlecCreateRectangle_segs = #(2)
-global CR_axes = AlecTools_createWithAxis #([1, 0, 0], [0, 1, 0], [0, 0, 1]) 3 [1, 0, 1]
-global CR_tilted = AlecTools_createFrameOf CR_axes [5, 5, 5]
+global CR_axes = AlecTools_ucsWithAxis #([1, 0, 0], [0, 1, 0], [0, 0, 1]) 3 [1, 0, 1]
+global CR_tilted = AlecTools_ucsFrameOf CR_axes [5, 5, 5]
 CR_r = AlecTools_createMake CR_tilted [40, 20, 4]
 CR_bb = CR_bounds CR_r CR_tilted
 T_check "make tilted: bounds in its frame" (T_near CR_bb[1] [0, 0, 0] and T_near CR_bb[2] [40, 20, 0])
@@ -248,7 +249,7 @@ T_check "real run: Esc closed it" (AlecTools_caddyOpen == "" and not AlecTools_c
 if CR_made != undefined do delete CR_made
 
 AlecTools_closeCaddy()
-AlecTools_createUcs = CR_saved[1]
+AlecTools_ucs = CR_saved[1]
 AlecTools_createOptions = CR_saved[2]
 AlecTools_rememberSettings "Create" CR_saved[2]
 AlecCreateRectangle_segs = CR_saved[3]

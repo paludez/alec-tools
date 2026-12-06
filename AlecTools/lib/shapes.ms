@@ -1,7 +1,7 @@
 -- Create tools (tools/create/createBox.ms: Box, Plane, Rectangle; tools/create/createCylinder.ms: Cylinder, Sphere, Circle): one parametric
 -- object built as a live state that every key and caddy action edits. A tool gives the shape structs of its types; the clicks, UCS,
 -- picks, pivot, types and the tool are here.
---   UCS (kept for this Max session, shared by the tools): F a face, D 3 points, R world. Align X / Y / Z: 2 clicks set that axis.
+--   UCS (kept for this Max session, shared by the tools): F a face, D 3 points, R world; Top, Front, Left of the UCS on the Plane button. Align X / Y / Z: 2 clicks set that axis.
 --   Steps: origin A, the base, the height when the shape needs one; then the object is defined and still editable. Q moves the origin.
 --   Origin also from picks: M the middle of 2 clicks, I the intersection of 2 lines (4 clicks); after A they move it.
 --   Typed sizes hold and can be changed at any step (typed negative: the minus side); Alt+X / Y / Z = 2 clicks, their distance.
@@ -27,16 +27,12 @@
 --   corners s (two opposite corners of its box, in the frame), pivotFracs(), segs() (its segments array), measured i d (Alt+axis i
 --   measured d: #(size index, value)), fieldValues s (the caddy's live sizes), overlay ov s f (its drawing), make s (the object,
 --   in the frame), signedAxes (1 on the axes whose size has a side: there a picked far end becomes the near one).
--- Named to load after overlay.ms, nodes.ms and settings.ms: a function here compiled before them called an undefined AlecTools_Overlay.
+-- Named to load after overlay.ms, nodes.ms, planeUcs.ms and settings.ms: a function here compiled before them called an undefined AlecTools_Overlay.
 
 -- kept for this scene
 struct AlecTools_CreateSettings (autoGrid = false, diameter = false, centered = false, baseMode = #center)
 global AlecTools_createBaseModes = #(#center, #twoP, #threeP, #ttr, #ttt)
-global AlecTools_createLinePixels = 15         -- TTR / TTT: an edge or spline segment this near the mouse is picked
 global AlecTools_createOptions = AlecTools_CreateSettings()
-
--- kept for the session
-global AlecTools_createUcs = matrix3 1
 
 -- the type each tool used last, by the name of its first type
 global AlecTools_createLastType = Dictionary #string
@@ -65,7 +61,8 @@ global AlecTools_createSubAxis = 1             -- 1 X, 2 Y, 3 Z
 global AlecTools_createSubPoints = #()         -- points clicked so far
 global AlecTools_createHoverPivot = undefined  -- pivot fraction under the mouse
 global AlecTools_createFaceHit = undefined     -- the surface under the mouse at the last move that cast a ray
-global AlecTools_createSnapsWere = undefined   -- snaps before a pick turned them off
+global AlecTools_createFaceLines = #()         -- the edges of that surface's polygon
+global AlecTools_createFaceShown = false       -- the face under the mouse is picked or followed on this move
 
 global AlecTools_createMouse = undefined       -- #(viewPoint, worldPoint, snapped)
 global AlecTools_createHoverFrame = undefined  -- frame shown at the mouse (before A, picking a face)
@@ -79,45 +76,6 @@ global AlecTools_createLooping = false         -- AlecTools_createRun is running
 global AlecTools_createNext = undefined        -- #(shapes, type) to start once the running tool ends (a create macro was run)
 
 -- math
-
--- v made perpendicular to n, normalized; undefined if v is along n
-fn AlecTools_createOrth v n =
-(
-	local p = v - n * (dot v n)
-	if length p < AlecTools_tiny then undefined else normalize p
-)
-
--- axes with axis i set to d; the others turn as little as possible, right-handed
-fn AlecTools_createWithAxis axes i d =
-(
-	d = normalize d
-	local x = axes[1]
-	local y = axes[2]
-	local z = axes[3]
-	case i of
-	(
-		1: (
-			x = d
-			z = AlecTools_createOrth z x
-			if z == undefined then (y = AlecTools_createOrth y x; z = cross x y) else y = cross z x
-		)
-		2: (
-			y = d
-			z = AlecTools_createOrth z y
-			if z == undefined then (x = AlecTools_createOrth x y; z = cross x y) else x = cross y z
-		)
-		3: (
-			z = d
-			x = AlecTools_createOrth x z
-			if x == undefined then (y = AlecTools_createOrth y z; x = cross y z) else y = cross z x
-		)
-	)
-	#(x, y, z)
-)
-
-fn AlecTools_createAxesOf m = #(m.row1, m.row2, m.row3)
-
-fn AlecTools_createFrameOf axes origin = matrix3 axes[1] axes[2] axes[3] origin
 
 -- typed size: negative as typed, else on the mouse's side
 fn AlecTools_createSigned typed live = if typed == undefined then live else if typed < 0 or live >= 0 then typed else -typed
@@ -153,17 +111,17 @@ fn AlecTools_createRadius live =
 -- what the first size box of a round shape shows for radius r
 fn AlecTools_createRadiusShown r = if AlecTools_createByDiameter() then 2 * r else r
 
--- the origin set by a pick: A when it is not set yet (on the UCS's axes), else A moved there. TTR / TTT start from lines, not A
+-- the origin set by a pick: A when it is not set yet (on the drawing plane's axes), else A moved there. TTR / TTT start from lines, not A
 fn AlecTools_createSetOrigin p =
 (
 	if AlecTools_createStep == #corner and AlecTools_createByTangent() then AlecTools_hint "TTR / TTT: click the lines"
 	else if AlecTools_createStep == #corner then
 	(
-		AlecTools_createFrame = AlecTools_createFrameOf (AlecTools_createAxesOf AlecTools_createUcs) p
+		AlecTools_createFrame = AlecTools_ucsDrawFrame through:p
 		AlecTools_createClicked = [0, 0, 0]
 		AlecTools_createStep = #base
 	)
-	else AlecTools_createFrame = AlecTools_createFrameOf (AlecTools_createAxesOf AlecTools_createFrame) p
+	else AlecTools_createFrame = AlecTools_ucsFrameOf (AlecTools_ucsAxesOf AlecTools_createFrame) p
 )
 
 -- the middle of the closest points of the lines p1 p2 and p3 p4, undefined when they are parallel
@@ -185,12 +143,12 @@ fn AlecTools_createPivotAt frac s =
 fn AlecTools_createBody =
 (
 	local c = AlecTools_createCircle
-	if c != undefined then AlecTools_createFrameOf (AlecTools_createWithAxis (AlecTools_createAxesOf AlecTools_createFrame) 3 c[3]) c[1]
+	if c != undefined then AlecTools_ucsFrameOf (AlecTools_ucsWithAxis (AlecTools_ucsAxesOf AlecTools_createFrame) 3 c[3]) c[1]
 	else
 	(
 		local shift = AlecTools_createShift
 		if AlecTools_createByPivot do shift = -(AlecTools_createPivotAt AlecTools_createPivot (AlecTools_createSizeNow()))
-		AlecTools_createFrameOf (AlecTools_createAxesOf AlecTools_createFrame) (shift * AlecTools_createFrame)
+		AlecTools_ucsFrameOf (AlecTools_ucsAxesOf AlecTools_createFrame) (shift * AlecTools_createFrame)
 	)
 )
 
@@ -260,22 +218,6 @@ fn AlecTools_createMake frame s =
 
 -- where the mouse is
 
--- the mouse on the frame's XY plane: snapped point projected, else the ray hit
-fn AlecTools_createPlanePoint frame viewPt worldPt snapped =
-(
-	local n = frame.row3
-	local o = frame.row4
-	local onto = worldPt - n * (dot (worldPt - o) n)
-	if snapped then onto
-	else
-	(
-		local r = mapScreenToWorldRay viewPt
-		local den = dot r.dir n
-		local t = if abs den < 1e-6 then -1 else (dot (o - r.pos) n) / den
-		if t <= 0 then onto else r.pos + r.dir * t
-	)
-)
-
 -- height for the mouse: snapped point, else ray closest to the line up from the shape's anchor
 fn AlecTools_createHeightAt frame s viewPt worldPt snapped =
 (
@@ -292,29 +234,34 @@ fn AlecTools_createHeightAt frame s viewPt worldPt snapped =
 )
 
 -- the face under viewPt as a frame (UCS axes turned onto its normal, origin at the hit), or undefined. The ray is cast again only
--- once the mouse moved 2 pixels (AlecTools_hoverMoved)
+-- once the mouse moved 2 pixels (AlecTools_hoverMoved), and the edges of its polygon kept for the overlay
 fn AlecTools_createFaceFrame viewPt =
 (
-	if AlecTools_hoverMoved viewPt do AlecTools_createFaceHit = AlecTools_surfaceAt viewPt
+	if AlecTools_hoverMoved viewPt do
+	(
+		AlecTools_createFaceHit = AlecTools_surfaceAt viewPt
+		AlecTools_createFaceLines = AlecTools_hitOutline AlecTools_createFaceHit viewPt
+	)
 	local hit = AlecTools_createFaceHit
+	AlecTools_createFaceShown = hit != undefined
 	if hit == undefined then undefined
-	else AlecTools_createFrameOf (AlecTools_createWithAxis (AlecTools_createAxesOf AlecTools_createUcs) 3 hit[2].dir) hit[2].pos
+	else AlecTools_ucsFaceFrame hit
 )
 
--- the plane of the object (the UCS before the origin)
-fn AlecTools_createPlane = if AlecTools_createFrame != undefined then AlecTools_createFrame else AlecTools_createUcs
+-- the plane of the object (the UCS's drawing plane before the origin)
+fn AlecTools_createPlane = if AlecTools_createFrame != undefined then AlecTools_createFrame else AlecTools_ucsDrawFrame()
 
 -- a point of a pick: a snapped point as it is, else on the object's plane
 fn AlecTools_createPickAt viewPt worldPt snapped =
-	if snapped then worldPt else AlecTools_createPlanePoint (AlecTools_createPlane()) viewPt worldPt false
+	if snapped then worldPt else AlecTools_ucsPlanePoint (AlecTools_createPlane()) viewPt worldPt false
 
 -- frame for A at the mouse on plane's axes: a snapped point as it is, else on plane; with AutoGrid on the face under the mouse
 fn AlecTools_createCornerFrame viewPt worldPt snapped plane =
 (
 	local face = if AlecTools_createOptions.autoGrid then AlecTools_createFaceFrame viewPt else undefined
-	local axes = AlecTools_createAxesOf (if face != undefined then face else plane)
-	local corner = if snapped then worldPt else if face != undefined then face.row4 else AlecTools_createPlanePoint plane viewPt worldPt false
-	AlecTools_createFrameOf axes corner
+	local axes = AlecTools_ucsAxesOf (if face != undefined then face else plane)
+	local corner = if snapped then worldPt else if face != undefined then face.row4 else AlecTools_ucsPlanePoint plane viewPt worldPt false
+	AlecTools_ucsFrameOf axes corner
 )
 
 -- the pivot place nearest to viewPt on screen
@@ -404,20 +351,22 @@ fn AlecTools_createBuildOverlay =
 		append ov.lines #(AlecTools_createFrame.row4, AlecTools_createHoverFrame.row4, white)
 	local mp = AlecTools_createMouse
 	if mp != undefined and mp[3] == true do ov.snap = mp[2]
+	if AlecTools_createFaceShown do ov.outline = AlecTools_createFaceLines
 	ov
 )
 
 -- the frame at the mouse while it matters, else the object's
 fn AlecTools_createShownFrame = if AlecTools_createHoverFrame != undefined then AlecTools_createHoverFrame else AlecTools_createFrame
 
--- the overlay (its snap square too), then the axes and a square at the origin
+-- the drawing plane's grid at the origin, the overlay (its snap square too), then the axes and a square at the origin
 fn AlecTools_createDraw =
 (
 	if AlecTools_createOverlay != undefined do
 	(
+		local m = AlecTools_createShownFrame()
+		if m != undefined do AlecTools_drawPlaneGrid m m.row4
 		AlecTools_drawOverlay AlecTools_createOverlay
 		gw.setTransform (matrix3 1)
-		local m = AlecTools_createShownFrame()
 		if m != undefined do AlecTools_drawFrame m
 		gw.enlargeUpdateRect #whole
 		gw.updateScreen()
@@ -498,28 +447,32 @@ fn AlecTools_createReset =
 	AlecTools_createHalf = false
 	AlecTools_createSub = undefined
 	AlecTools_createSubPoints = #()
-	AlecTools_createSnapsWere = undefined
+	AlecTools_snapsWere = undefined
 	AlecTools_createMouse = undefined
 	AlecTools_createHoverFrame = undefined
 	AlecTools_createHoverPivot = undefined
 	AlecTools_createFaceHit = undefined
+	AlecTools_createFaceLines = #()
+	AlecTools_createFaceShown = false
 )
 
 -- out of a sub-mode, snaps back after a pick that turned them off
 fn AlecTools_createLeaveSub =
 (
-	if AlecTools_createSnapsWere != undefined do snapMode.active = AlecTools_createSnapsWere
-	AlecTools_createSnapsWere = undefined
+	AlecTools_snapsBack()
 	AlecTools_createSub = undefined
 	AlecTools_createSubPoints = #()
 )
 
--- a new UCS; the object takes its axes and keeps A
-fn AlecTools_createSetUcs m =
+-- the object takes the drawing plane's axes and keeps A
+fn AlecTools_createTakePlane =
+	if AlecTools_createFrame != undefined do AlecTools_createFrame = AlecTools_ucsDrawFrame through:AlecTools_createFrame.row4
+
+-- a new UCS (kind: what set it, AlecTools_ucsKind)
+fn AlecTools_createSetUcs m kind =
 (
-	AlecTools_createUcs = m
-	if AlecTools_createFrame != undefined do
-		AlecTools_createFrame = AlecTools_createFrameOf (AlecTools_createAxesOf m) AlecTools_createFrame.row4
+	AlecTools_ucsSet m kind
+	AlecTools_createTakePlane()
 )
 
 -- back to the origin step for the next object; the type, pivot and toggles stay
@@ -581,12 +534,12 @@ fn AlecTools_createAdvance =
 fn AlecTools_createTrackStep viewPt worldPt snapped = case AlecTools_createStep of
 (
 	#corner: (
-		AlecTools_createHoverFrame = AlecTools_createCornerFrame viewPt worldPt snapped AlecTools_createUcs
+		AlecTools_createHoverFrame = AlecTools_createCornerFrame viewPt worldPt snapped (AlecTools_ucsDrawFrame())
 		AlecTools_createHoverLine = if AlecTools_createByTangent() and AlecTools_createLinePoint == undefined then
-			AlecTools_lineAt viewPt AlecTools_createLinePixels else undefined
+			AlecTools_lineAt viewPt AlecTools_linePickPixels else undefined
 	)
 	#base: (
-		local w = AlecTools_createPlanePoint AlecTools_createFrame viewPt worldPt snapped
+		local w = AlecTools_ucsPlanePoint AlecTools_createFrame viewPt worldPt snapped
 		local p = w * (inverse AlecTools_createFrame)
 		p.z = 0
 		if AlecTools_createByTangent() then
@@ -633,11 +586,12 @@ fn AlecTools_createTrack viewPt worldPt snapped =
 (
 	AlecTools_createMouse = #(viewPt, worldPt, snapped)
 	AlecTools_createHoverFrame = undefined
+	AlecTools_createFaceShown = false
 	case AlecTools_createSub of
 	(
 		#pivot: AlecTools_createHoverPivot = AlecTools_createNearestPivot viewPt
 		#face: AlecTools_createHoverFrame = AlecTools_createFaceFrame viewPt
-		#moveA: AlecTools_createHoverFrame = AlecTools_createFrameOf (AlecTools_createAxesOf AlecTools_createFrame) \
+		#moveA: AlecTools_createHoverFrame = AlecTools_ucsFrameOf (AlecTools_ucsAxesOf AlecTools_createFrame) \
 			(AlecTools_createCornerFrame viewPt worldPt snapped AlecTools_createFrame).row4
 		undefined: AlecTools_createTrackStep viewPt worldPt snapped
 		default: ()
@@ -658,12 +612,13 @@ fn AlecTools_createPointsDone =
 		)
 		#mid: AlecTools_createSetOrigin ((p[1] + p[2]) / 2)
 		#cross: AlecTools_createSetOrigin (AlecTools_createCrossing p[1] p[2] p[3] p[4])
-		-- turned from the object's axes (a face's under AutoGrid), the UCS goes through its origin
+		-- turned from the object's axes (a face's under AutoGrid), the UCS goes through its origin; the drawing plane stays
 		#axis: (
 			local plane = AlecTools_createPlane()
-			AlecTools_createSetUcs (AlecTools_createFrameOf (AlecTools_createWithAxis (AlecTools_createAxesOf plane) i (p[2] - p[1])) plane.row4)
+			local turned = AlecTools_ucsFrameOf (AlecTools_ucsWithAxis (AlecTools_ucsAxesOf plane) i (p[2] - p[1])) plane.row4
+			AlecTools_createSetUcs (AlecTools_ucsFromDraw turned) #axis
 		)
-		default: AlecTools_createSetUcs (AlecTools_threePointFrame p[1] p[2] p[3])
+		default: AlecTools_createSetUcs (AlecTools_threePointFrame p[1] p[2] p[3]) #three
 	)
 	AlecTools_createLeaveSub()
 )
@@ -718,7 +673,7 @@ fn AlecTools_createPickLine viewPt worldPt snapped =
 	else AlecTools_createLinePoint = p
 	if AlecTools_createLines.count == AlecTools_createLinesNeeded() do
 	(
-		AlecTools_createFrame = AlecTools_createFrameOf (AlecTools_createAxesOf AlecTools_createUcs) AlecTools_createLines[1][1]
+		AlecTools_createFrame = AlecTools_ucsDrawFrame through:AlecTools_createLines[1][1]
 		AlecTools_createClicked = [0, 0, 0]
 		AlecTools_createHoverLine = undefined
 		AlecTools_createStep = #base
@@ -729,7 +684,7 @@ fn AlecTools_createPickLine viewPt worldPt snapped =
 fn AlecTools_createStepClick viewPt worldPt snapped = case AlecTools_createStep of
 (
 	#corner: if AlecTools_createByTangent() then AlecTools_createPickLine viewPt worldPt snapped else (
-		AlecTools_createFrame = AlecTools_createCornerFrame viewPt worldPt snapped AlecTools_createUcs
+		AlecTools_createFrame = AlecTools_createCornerFrame viewPt worldPt snapped (AlecTools_ucsDrawFrame())
 		AlecTools_createClicked = [0, 0, 0]
 		AlecTools_createStep = #base
 	)
@@ -749,7 +704,7 @@ fn AlecTools_createAnchor frac =
 	local c = AlecTools_createShape.corners s
 	local d = c[2] - c[1]
 	if placed do
-		AlecTools_createFrame = AlecTools_createFrameOf (AlecTools_createAxesOf AlecTools_createFrame) \
+		AlecTools_createFrame = AlecTools_ucsFrameOf (AlecTools_ucsAxesOf AlecTools_createFrame) \
 			((AlecTools_createPivotAt frac s) * AlecTools_createBody())
 	local f = frac * 1
 	local clicked = AlecTools_createClicked * 1
@@ -780,7 +735,7 @@ fn AlecTools_createSubClick viewPt worldPt snapped = case AlecTools_createSub of
 	#pivot: if AlecTools_createHoverPivot != undefined do (AlecTools_createAnchor AlecTools_createHoverPivot; AlecTools_createLeaveSub())
 	#face: (
 		local m = AlecTools_createFaceFrame viewPt
-		if m == undefined then AlecTools_hint "No face there" else (AlecTools_createSetUcs m; AlecTools_createLeaveSub())
+		if m == undefined then AlecTools_hint "No face there" else (AlecTools_createSetUcs m #face; AlecTools_createLeaveSub())
 	)
 	#moveA: (
 		AlecTools_createFrame = AlecTools_createHoverFrame
@@ -849,11 +804,7 @@ fn AlecTools_createStartSub kind axis:1 noSnaps:false =
 		AlecTools_createSubAxis = axis
 		AlecTools_createSubPoints = #()
 		AlecTools_createHoverPivot = undefined
-		if noSnaps do
-		(
-			AlecTools_createSnapsWere = snapMode.active
-			snapMode.active = false
-		)
+		if noSnaps do AlecTools_snapsOff()
 		AlecTools_createRetrack()
 	)
 )
@@ -1032,7 +983,18 @@ fn AlecTools_createResetUcs =
 (
 	if not (AlecTools_createBusy()) do
 	(
-		AlecTools_createSetUcs (matrix3 1)
+		AlecTools_createSetUcs (matrix3 1) #world
+		AlecTools_createRetrack()
+	)
+)
+
+-- Top, Front, Left: the drawing plane in the UCS
+fn AlecTools_createSetPlane kind =
+(
+	if not (AlecTools_createBusy()) do
+	(
+		AlecTools_ucsSetPlane kind
+		AlecTools_createTakePlane()
 		AlecTools_createRetrack()
 	)
 )
@@ -1064,12 +1026,12 @@ tool AlecTools_createTool
 		AlecTools_beginOverlayTool AlecTools_createDraw undefined
 		AlecTools_createShow()
 	)
-	on freeMove do if not (AlecTools_overCaddy()) do (AlecTools_createTrack viewPoint worldPoint snapMode.hit; AlecTools_createShow())
-	on mouseMove clickno do if not (AlecTools_overCaddy()) do (AlecTools_createTrack viewPoint worldPoint snapMode.hit; AlecTools_createShow())
+	on freeMove do if not (AlecTools_overCaddy()) do (AlecTools_atCursor AlecTools_createTrack worldPoint; AlecTools_createShow())
+	on mouseMove clickno do if not (AlecTools_overCaddy()) do (AlecTools_atCursor AlecTools_createTrack worldPoint; AlecTools_createShow())
 	-- first click comes twice (press, release): skip the release
 	on mousePoint clickno do if clickno != 2 do
 	(
-		if AlecTools_caddyClick() == undefined do AlecTools_createToolClick viewPoint worldPoint snapMode.hit
+		if AlecTools_caddyClick() == undefined do AlecTools_atCursor AlecTools_createToolClick worldPoint
 		AlecTools_createRestart = AlecTools_createRunning
 		#stop
 	)
@@ -1095,7 +1057,7 @@ fn AlecTools_createCancel =
 fn AlecTools_createRightClick =
 (
 	local caddy = python.import "AlecTools_caddy"
-	if caddy.key_down 0x1B then AlecTools_createCancel()
+	if caddy.key_down caddy.VK_ESCAPE then AlecTools_createCancel()
 	else if AlecTools_overCaddy() and (caddy.tell_open "right_click_at") == true then ()
 	else if AlecTools_createSub != undefined then AlecTools_createLeaveSub()
 	else if AlecTools_createLinePoint != undefined then AlecTools_createLinePoint = undefined
@@ -1133,14 +1095,14 @@ fn AlecTools_createSession shapes typeName =
 	-- withSnaps already put the snaps back
 	AlecTools_freePick()
 	AlecTools_createSub = undefined
-	AlecTools_createSnapsWere = undefined
+	AlecTools_snapsWere = undefined
 	AlecTools_createOverlay = undefined
 	AlecTools_createHoverFrame = undefined
 	replacePrompt ""
 )
 
--- a create tool's entry. Run while a create tool is open (a macro runs inside that tool's wait), that one is cancelled and this one
--- starts when it has ended
+-- a create tool's entry, the drawing plane back to Top. Run while a create tool is open (a macro runs inside that tool's wait), that
+-- one is cancelled and this one starts when it has ended, on the same plane
 fn AlecTools_createRun shapes typeName =
 (
 	AlecTools_createNext = #(shapes, typeName)
@@ -1148,6 +1110,7 @@ fn AlecTools_createRun shapes typeName =
 	else
 	(
 		AlecTools_createLooping = true
+		AlecTools_ucsSetPlane #top
 		try
 		(
 			while AlecTools_createNext != undefined do

@@ -1,7 +1,6 @@
 # Viewport tools and picks
 
 - A right click calls a scripted tool's `on mouseAbort`, before the first click and after it (posted `WM_RBUTTONDOWN` / `UP`, 2026-11-29); per Autodesk's docs Esc does too.
-
 - In a `tool` started with `startTool`, `on mousePoint clickno` fires twice for the first click (press = 1, release = 2, same point), then once per click (3, 4, ...).
 - A scripted `tool` gets no key events: only mouse handlers, with `ctrlKey` / `shiftKey` / `altKey` true or false at each mouse event. A `WM_MOUSEMOVE` posted (`PostMessageW`) to the window under the cursor did not reach the tool's `freeMove`; moving the real cursor 1 pixel with `SetCursorPos` (and back at the next tick) did. That is how `lib/ctrlKey.py` makes Ctrl switch at once.
 - A `tool` started with `startTool` holds the mouse: a click on a caddy (a Qt window over the viewport) reaches the tool's `mousePoint`, and the Qt button is never pressed. The tool hands it on with `AlecTools_caddy.click_caddy()` (the button under the cursor gets `click()`), as in Measure Angle.
@@ -12,3 +11,5 @@
 - `viewport.getViewportFromScreenCoord [x, y]` (screen pixels) gives `#(panel, viewport index, id, hwnd, point inside the viewport, undefined)` for a point on a viewport; with `viewport.activeViewport` and `getViewSize()` it gives the active viewport's screen rectangle (`AlecTools_activeViewRect`).
 - `completeRedraw()` is needed after a script assigns a material to objects, or the viewport shows it only after the next click.
 - `(inverse (viewport.getTM())).row3` points toward the viewer (Top: +Z, Front: -Y), `row1` is the view's right (2026-11-30).
+- `snapMode.worldHitpoint` exists in Max 2027 and is `undefined` while nothing snapped (2026-12-06). It is not reliable: with `snapMode.hit` true and the tool's `worldPoint` exactly on the caught vertex, it kept another vertex of the same box, ~150 px away, until S was toggled (2026-12-07, logged with real mouse moves).
+- In a `tool`, `viewPoint` and `worldPoint` of `freeMove` and `mousePoint` are already moved onto the snap (the vertex's pixel, not the cursor's); `mouse.pos` stays the real cursor in the viewport's pixels (Y from the top) (2026-12-06, probe with real mouse moves).

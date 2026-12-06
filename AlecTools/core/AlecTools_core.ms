@@ -34,7 +34,7 @@ fn AlecTools_openLog =
 	catch (format "Alec Tools: no listener log, another Max holds it (%)\n" (getCurrentException()))
 )
 
--- purges stale globals and saved macro copies, then fileIn lib/*.ms (shared helpers) and every macro file;
+-- purges stale globals and saved macro copies, then fileIn lib/*.ms and lib/*/*.ms (shared helpers) and every macro file;
 -- returns an array of error strings (empty = all ok)
 fn AlecTools_load =
 (
@@ -55,8 +55,10 @@ fn AlecTools_load =
 	AlecTools_removeSavedMacros()
 	AlecTools_openLog()
 	local errors = #()
+	-- lib/ and its folders (lib/ucs/) in one name order, by file name: a lib file is named to load after what it calls
 	local files = getFiles (AlecTools_root + "/lib/*.ms")
-	sort files
+	for dir in getDirectories (AlecTools_root + "/lib/*") do join files (getFiles (dir + "*.ms"))
+	qsort files (fn byName a b = stricmp (filenameFromPath a) (filenameFromPath b))
 	local macroFiles = getFiles (AlecTools_root + "/macros/*.mcr")
 	join macroFiles (getFiles (AlecTools_root + "/macros/*.ms"))
 	sort macroFiles

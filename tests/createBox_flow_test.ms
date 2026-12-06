@@ -3,7 +3,7 @@ fileIn (getFilenamePath (getThisScriptFilename()) + "createBox_common.ms")
 
 -- the flow, with direct calls in place of the mouse
 AlecTools_createOptions = AlecTools_CreateSettings()
-AlecTools_createUcs = matrix3 1
+AlecTools_ucs = matrix3 1
 AlecTools_createReset()
 AlecTools_createRunning = true
 global CB_count = objects.count
@@ -27,9 +27,9 @@ AlecTools_createPickAxis 1
 AlecTools_createClick [0, 0] [0, 0, 0] true
 AlecTools_createClick [0, 0] [0, 10, 0] true
 T_check "X axis changed on the defined box" (AlecTools_createStep == #defined and AlecTools_createSub == undefined and T_near AlecTools_createFrame.row1 [0, 1, 0])
-T_check "axis pick changed the UCS" (T_near AlecTools_createUcs.row1 [0, 1, 0])
+T_check "axis pick changed the UCS" (T_near AlecTools_ucs.row1 [0, 1, 0])
 AlecTools_createResetUcs()
-T_check "R: UCS back to world, the box too" (AlecTools_createUcs == matrix3 1 and T_near AlecTools_createFrame.row1 [1, 0, 0])
+T_check "R: UCS back to world, the box too" (AlecTools_ucs == matrix3 1 and T_near AlecTools_createFrame.row1 [1, 0, 0])
 AlecTools_createClick (CB_screen ([-20, 25, 10] * AlecTools_createFrame)) [0, 0, 0] false
 T_check "click on the box: still editing" (AlecTools_createStep == #defined and objects.count == CB_count)
 AlecTools_createClick [2, 2] [0, 0, 0] false

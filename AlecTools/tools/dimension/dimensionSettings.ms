@@ -1,9 +1,10 @@
 -- Dimension - Settings: the named styles of the scene (the "Dimension Settings" helper, tools/dimension/dimensionBuild.ms).
 -- The caddy (dimensionSettingsCaddy.py) changes a copy of them: New, Rename, Delete, the values of each style, Save as default.
 -- OK writes the copy into the helper and rebuilds the dimensions whose style changed, in one undo step; the dimensions of a deleted
--- style go to Standard. Cancel drops the copy. While the caddy is open a viewport tool runs: a left click picks the dimensions that
--- show the copy live (a preview, unrecorded), a right click is OK, Esc is Cancel. The tool holds the mouse, so the caddy pauses it
--- while the mouse is over the caddy and starts it again when the mouse leaves.
+-- style go to Standard. Cancel drops the copy, Reset brings it back to the scene's styles. While the caddy is open a viewport tool
+-- runs: a left click picks the dimensions that show the copy live (a preview, unrecorded), a right click or Esc is Cancel. The tool
+-- holds the mouse, so the caddy pauses it while the mouse is over the caddy and starts it again when the mouse leaves. The selection
+-- the picks change goes back as it was when the caddy closes.
 
 fileIn (AlecTools_path "tools/dimension/dimensionBuild.ms")
 
@@ -13,21 +14,29 @@ global AlecDimensionSettings_origin           -- name in the copy -> its name in
 global AlecDimensionSettings_shown = #()      -- the dimensions picked in a viewport: they show the copy
 global AlecDimensionSettings_running = false  -- the caddy is open with its viewport tool
 global AlecDimensionSettings_toolOn = false
-global AlecDimensionSettings_pausing = false  -- the tool is stopped by the caddy for a while: no OK
+global AlecDimensionSettings_pausing = false  -- the tool is stopped by the caddy for a while: no Cancel
+global AlecDimensionSettings_selection = #()  -- the selection when the caddy opened
+global AlecDimensionSettings_panel            -- the command panel's tab when the caddy opened (Create while it is open)
+
+-- the copy made again from the scene's styles
+fn AlecDimensionSettings_copyBefore =
+(
+	AlecDimensionSettings_styles = Dictionary #string
+	AlecDimensionSettings_origin = Dictionary #string
+	for k in AlecDimensionSettings_before.keys do
+	(
+		AlecDimensionSettings_styles[k] = AlecDimension_merge AlecDimensionSettings_before[k] (Dictionary #string)
+		AlecDimensionSettings_origin[k] = k
+	)
+)
 
 fn AlecDimensionSettings_open =
 (
 	local scene = AlecDimension_styles()
 	if not hasDictValue scene "Standard" do scene["Standard"] = AlecDimension_standard()
 	AlecDimensionSettings_before = Dictionary #string
-	AlecDimensionSettings_styles = Dictionary #string
-	AlecDimensionSettings_origin = Dictionary #string
-	for k in scene.keys do
-	(
-		AlecDimensionSettings_before[k] = AlecDimension_merge (AlecDimension_standard()) scene[k]
-		AlecDimensionSettings_styles[k] = AlecDimension_merge (AlecDimension_standard()) scene[k]
-		AlecDimensionSettings_origin[k] = k
-	)
+	for k in scene.keys do AlecDimensionSettings_before[k] = AlecDimension_merge (AlecDimension_standard()) scene[k]
+	AlecDimensionSettings_copyBefore()
 )
 
 fn AlecDimensionSettings_forget =
@@ -100,6 +109,13 @@ fn AlecDimensionSettings_preview =
 		AlecDimension_build n helper:false base:(if name != undefined then AlecDimensionSettings_styles[name])
 	)
 	redrawViews()
+)
+
+-- Reset: the copy as the scene's styles again, shown on the picked dimensions
+fn AlecDimensionSettings_reset =
+(
+	AlecDimensionSettings_copyBefore()
+	AlecDimensionSettings_preview()
 )
 
 -- dimensions back to the scene's styles, unrecorded
@@ -187,11 +203,16 @@ fn AlecDimensionSettings_close =
 	AlecDimensionSettings_forget()
 )
 
--- the caddy closed (OK or Cancel): the viewport tool ends
+-- the caddy closed (OK or Cancel): the viewport tool ends, the selection goes back
 fn AlecDimensionSettings_end =
 (
 	AlecDimensionSettings_running = false
 	if AlecDimensionSettings_toolOn do max select
+	local was = for n in AlecDimensionSettings_selection where isValidNode n collect n
+	with undo off (if was.count == 0 then clearSelection() else select was)
+	AlecDimensionSettings_selection = #()
+	AlecTools_restorePanel AlecDimensionSettings_panel
+	AlecDimensionSettings_panel = undefined
 )
 
 -- the mouse is on the caddy: the tool stops for now, so the caddy gets its clicks
@@ -204,8 +225,8 @@ fn AlecDimensionSettings_pause =
 	)
 )
 
--- a viewport while the caddy is open: a left click picks the dimensions that show the copy, a right click is OK, Esc is Cancel
--- (Max ends a tool the same way for both); another command started ends it as OK
+-- a viewport while the caddy is open: a left click picks the dimensions that show the copy; a right click, Esc or another command
+-- started ends it as Cancel
 tool AlecDimensionSettings_tool
 (
 	on start do
@@ -217,11 +238,7 @@ tool AlecDimensionSettings_tool
 	on stop do
 	(
 		AlecDimensionSettings_toolOn = false
-		if AlecDimensionSettings_running and not AlecDimensionSettings_pausing do
-		(
-			local caddy = python.import "AlecTools_caddy"
-			if caddy.key_down caddy.VK_ESCAPE then AlecTools_closeCaddy() else caddy.accept_open()
-		)
+		if AlecDimensionSettings_running and not AlecDimensionSettings_pausing do AlecTools_closeCaddy()
 		AlecDimensionSettings_pausing = false
 	)
 )
@@ -230,14 +247,17 @@ tool AlecDimensionSettings_tool
 fn AlecDimensionSettings_startTool =
 (
 	if AlecDimensionSettings_running and not AlecDimensionSettings_toolOn do
-		startTool AlecDimensionSettings_tool prompt:"Dimension Settings: left click = pick dimensions to preview (Ctrl adds), right click = OK, Esc = Cancel"
+		startTool AlecDimensionSettings_tool prompt:"Dimension Settings: left click = pick dimensions to preview (Ctrl adds), right click or Esc = Cancel"
 )
 
 fn AlecDimensionSettings_run =
 (
 	AlecTools_closeCaddy()
 	AlecDimensionSettings_open()
+	AlecDimensionSettings_selection = selection as array
+	AlecDimensionSettings_panel = AlecTools_createPanel()
 	AlecDimensionSettings_shown = for o in selection where AlecDimension_data o != undefined collect o
 	AlecTools_runPython "dimension/dimensionSettingsCaddy.py"
 	AlecDimensionSettings_running = AlecTools_caddyOpen == "DimensionSettings"
+	if not AlecDimensionSettings_running do AlecTools_restorePanel AlecDimensionSettings_panel
 )

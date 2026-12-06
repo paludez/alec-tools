@@ -1,6 +1,6 @@
 """Dimension - Settings caddy, opened by AlecDimensionSettings_run (tools/dimension/dimensionSettings.ms). It changes a copy of the
-scene's styles held in MAXScript; the dimensions picked in a viewport show it live. OK (a right click, Enter) writes it and rebuilds
-the dimensions whose style changed (AlecDimensionSettings_apply), Cancel (Esc) or closing drops it.
+scene's styles held in MAXScript; the dimensions picked in a viewport show it live. OK (Enter) writes it and rebuilds the dimensions
+whose style changed (AlecDimensionSettings_apply), Reset makes the copy again, Cancel (Esc, a right click) or closing drops it.
 """
 
 import json
@@ -19,23 +19,21 @@ HELP = "\n".join([
     "Style: the style whose values are shown below; the one shown at OK is used by new dimensions.",
     "New: a copy of it under a new name; Rename; Delete (its dimensions go to Standard).",
     "    Standard cannot be renamed or deleted.",
-    "Save as default: every style here becomes what a new scene starts with.",
+    "Save as default: every style here becomes what a new scene starts with (written at once).",
     "Geometry, Text: the values of the style; Tick thickness is used by Tick ends only;",
     "    Unit gap: the space between the number and its unit.",
     "Values: type a value or arithmetic + Enter, middle drag = ladder.",
     "Left click on a dimension in a viewport: it shows the changes live, its style here;",
     "    Ctrl + click adds or takes one away, a click on nothing clears them.",
-    "Right click (viewport or caddy), Enter: OK, keeps the changes and rebuilds the",
-    "    dimensions they touch, one undo step.",
-    "Esc, or the button / shortcut again: Cancel, drops the changes.",
+    "Reset: every style back to how it was when the caddy opened.",
+    "OK, Enter: keeps the changes and rebuilds the dimensions they touch, one undo step.",
+    "Cancel, Esc, a right click (viewport or caddy), the button / shortcut again: drops them.",
 ])
 
 
 class DimensionSettingsCaddy(AlecTools_caddy.Caddy):
     # it has text boxes: the macro's shortcut pressed while typing still closes it
     KEY_TOGGLES = True
-    # a right click is OK here (see mousePressEvent)
-    RIGHT_CLICK_CANCELS = False
 
     def __init__(self):
         shown = list(rt.AlecDimensionSettings_alive())
@@ -44,7 +42,7 @@ class DimensionSettingsCaddy(AlecTools_caddy.Caddy):
         self.current = str(found) if found is not None else str(rt.AlecTools_recallSettings("Dimension style", "Standard"))
         self.accepted = False
         self.starting = False
-        super().__init__(SECTION, TITLE, "", "", buttons=False)
+        super().__init__(SECTION, TITLE, "OK: keep the changes", "Cancel: drop the changes")
 
     def build(self):
         self.setStyleSheet(AlecTools_caddy.STYLE + dimensionStyleRows.EXTRA_STYLE)
@@ -69,6 +67,7 @@ class DimensionSettingsCaddy(AlecTools_caddy.Caddy):
         holder, self.style_rows = dimensionStyleRows.style_grid(self, None, self.set_value, False)
         self.body.addWidget(holder)
         self.result = self.add_result()
+        self.add_reset("Reset: every style back to how it was when the caddy opened", self.reset)
         self.add_help(HELP)
         self.fill()
 
@@ -152,6 +151,10 @@ class DimensionSettingsCaddy(AlecTools_caddy.Caddy):
             json.dump(styles, f, indent=2, ensure_ascii=False, sort_keys=True)
         self.say("{} style(s) saved as the default of new scenes".format(len(styles)))
 
+    def reset(self):
+        rt.AlecDimensionSettings_reset()
+        self.fill()
+
     def ok(self):
         self.accepted = True
         rt.AlecDimensionSettings_apply()
@@ -183,13 +186,6 @@ class DimensionSettingsCaddy(AlecTools_caddy.Caddy):
         self.starting = False
         if self.isVisible():
             rt.AlecDimensionSettings_startTool()
-
-    # a right click on an empty part of the caddy is OK (a box keeps its own right click)
-    def mousePressEvent(self, event):
-        if event.button() == QtCore.Qt.RightButton:
-            self.ok()
-            return
-        super().mousePressEvent(event)
 
     def closed(self):
         self.tool_timer.stop()

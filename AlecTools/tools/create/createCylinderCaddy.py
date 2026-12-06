@@ -28,7 +28,7 @@ class Cylinder(CylinderTool):
     TOGGLES = [("W", "h = d", "The height follows the diameter")]
     HEIGHT_FIELD = 1
     HELP = AlecTools_createCaddy.help_text([
-        "Click: the base (see Base), the height (snaps on).",
+        "Click: the base (see Base), the height (snaps: S).",
         "Size: R radius (D with O), H height (typed negative: down).",
         "Segs: H height, Cap, Sides (3 or more).",
     ] + BASE_LINES + [
@@ -46,7 +46,7 @@ class Sphere(CylinderTool):
     SEGS_GLOBAL = "AlecCreateSphere_segs"
     TOGGLES = [("H", "half", "A hemisphere")]
     HELP = AlecTools_createCaddy.help_text([
-        "Click: the pivot point, the radius (snaps on); 2P / 3P: the circle, its middle is the pivot point.",
+        "Click: the pivot point, the radius (snaps: S); 2P / 3P: the circle, its middle is the pivot point.",
         "Size: R radius (D with O). Segs: N segments (4 or more).",
     ] + BASE_LINES + [
         "Alt+X / Y / Z: 2 clicks, their distance is R (D with O).",
@@ -62,7 +62,7 @@ class Circle(AlecTools_createCaddy.Spline, CylinderTool):
     SEGS = [("N", "all", 6, 0)]
     SEGS_GLOBAL = "AlecCreateCircle_segs"
     HELP = AlecTools_createCaddy.help_text([
-        "Click: the circle (see Base), snaps on.",
+        "Click: the circle (see Base), snaps: S.",
         "Size: R radius (D with O). Steps: 0 to 100.",
     ] + BASE_LINES + [
         "Alt+X / Y / Z: 2 clicks, their distance is R (D with O).",

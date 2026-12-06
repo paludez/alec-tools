@@ -19,6 +19,11 @@ def cp_buttons():
     c = cp_caddy()
     rt.CP_value = '|'.join(sorted(b.objectName() for b in c.findChildren(QtWidgets.QPushButton) if b.objectName() in ('ok', 'cancel', 'reset')))
 
+def cp_band():
+    row = cp_caddy().title_row
+    names = [row.itemAt(i).widget().objectName() for i in range(row.count()) if row.itemAt(i).widget() is not None]
+    rt.CP_value = '|'.join(n for n in names if n in ('ok', 'cancel', 'reset'))
+
 def cp_help():
     rt.CP_value = len(cp_caddy().findChildren(AlecTools_caddy.HelpIcon))
 
@@ -96,6 +101,7 @@ fn CP_commonTest tl section =
 (
 	T_check (tl + " caddy open") (AlecTools_caddyOpen == section)
 	T_check (tl + " buttons Reset OK Cancel") ((CP_py "cp_buttons()") == "cancel|ok|reset")
+	T_check (tl + " buttons in the title band, Reset before OK") ((CP_py "cp_band()") == "reset|ok|cancel")
 	T_check (tl + " help icon") ((CP_py "cp_help()") == 1)
 	T_check (tl + " help icon click") ((CP_py "cp_click_help()") == true)
 )
@@ -210,6 +216,11 @@ for family in #(#("CreateBox", AlecCreateBox_shapes()), #("CreateCylinder", Alec
 		CP_escTest (family[1] + " " + shape.name) family[1] true
 	)
 
+fileIn (AlecTools_path "tools/create/polyline.ms")
+AlecPolyline_reset()
+python.ExecuteFile (AlecTools_path "tools/create/polylineCaddy.py")
+CP_escTest "Polyline" "Polyline" true
+
 fileIn (AlecTools_path "tools/transform/typeTransform.ms")
 for mode in #(#move, #rotate, #scale) do
 (
@@ -316,7 +327,7 @@ clearSelection()
 CP_realRun "MeasureAngle" AlecMeasureAngle_run CP_onMeasure
 T_check "MeasureAngle real run: restarted in Faces mode" (CP_mode == "faces")
 
--- the dimension caddies: create (Reset OK Cancel), edit (OK Cancel), Settings (none); Esc cancels each, Enter keeps Settings
+-- the dimension caddies: create, edit and Settings (Reset OK Cancel); Esc cancels each, Enter keeps Settings
 fileIn (AlecTools_path "tools/dimension/dimensionSettings.ms")
 fileIn (AlecTools_path "tools/dimension/dimension.ms")
 AlecDimension_kind = #linear
@@ -331,7 +342,7 @@ for child in #(true, false) do
 (
 	AlecDimension_editOpen #(CP_dim)
 	python.ExecuteFile (AlecTools_path "tools/dimension/dimensionCaddy.py")
-	T_check "Dimension edit buttons OK Cancel, help" ((CP_py "cp_buttons()") == "cancel|ok" and (CP_py "cp_help()") == 1)
+	T_check "Dimension edit buttons Reset OK Cancel, help" ((CP_py "cp_buttons()") == "cancel|ok|reset" and (CP_py "cp_help()") == 1)
 	AlecDimension_editSet "textMult" 2.0
 	CP_escTest "Dimension edit" "DimensionLinear" child
 	T_check "Dimension edit Esc puts it back" ((AlecDimension_data CP_dim).textMult == 1.0 and AlecDimension_session == undefined)
@@ -341,7 +352,7 @@ for child in #(true, false) do
 (
 	AlecDimensionSettings_open()
 	python.ExecuteFile (AlecTools_path "tools/dimension/dimensionSettingsCaddy.py")
-	T_check "Dimension Settings no OK Cancel, help" ((CP_py "cp_buttons()") == "" and (CP_py "cp_help()") == 1)
+	T_check "Dimension Settings buttons Reset OK Cancel, help" ((CP_py "cp_buttons()") == "cancel|ok|reset" and (CP_py "cp_help()") == 1)
 	AlecDimensionSettings_set "Standard" "endSize" 9.0
 	CP_escTest "Dimension Settings" "DimensionSettings" child
 	T_check "Dimension Settings Esc drops the changes" (AlecDimensionSettings_styles == undefined and (AlecDimension_styles())["Standard"]["endSize"] == 3.0)
@@ -352,6 +363,23 @@ AlecDimensionSettings_set "Standard" "endSize" 9.0
 CP_py "cp_enter()"
 T_check "Dimension Settings Enter keeps" (AlecTools_caddyOpen == "" and (AlecDimension_styles())["Standard"]["endSize"] == 9.0)
 delete (for o in objects where AlecDimension_data o != undefined or isProperty o #alecDimStyles collect o)
+
+-- S, F3, F4 run Max's actions from a caddy: S in a value box toggles the snaps, in a text box it is typed
+python.Execute @"
+def cp_max_key(text_box):
+    c = cp_caddy()
+    box = QtWidgets.QLineEdit(c) if text_box else AlecTools_caddy.ValueField(0.0, 2, 0.0, lambda: None, None)
+    event = QtGui.QKeyEvent(QtCore.QEvent.KeyPress, QtCore.Qt.Key_S, QtCore.Qt.NoModifier, 's')
+    rt.CP_value = c.max_keys.eventFilter(box, event)
+"
+AlecDimensionSettings_open()
+python.ExecuteFile (AlecTools_path "tools/dimension/dimensionSettingsCaddy.py")
+global CP_snapWas = snapMode.active
+T_check "S in a value box is taken" ((CP_py "cp_max_key(False)") == true)
+T_check "S in a value box toggles the snaps" (snapMode.active != CP_snapWas)
+T_check "S in a text box is typed" ((CP_py "cp_max_key(True)") == false)
+snapMode.active = CP_snapWas
+AlecTools_closeCaddy()
 
 delete CP_boxes
 AlecTools_closeCaddy()

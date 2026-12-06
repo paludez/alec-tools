@@ -36,7 +36,7 @@ Any class, property, method or behavior you have not seen in `docs/verified/`, i
 
 - Batch every question into **one** `run_python` call (`mx.tools.execute_maxscript(code=...)`, see `max-test`) (or one probe file) that prints labeled lines; one round trip instead of five.
 - Typical probes: `classOf x`, `superClassOf x`, `getPropNames x`, `isProperty x #name`, `showClass "VRay*"`, `hasProperty`, creating the object and reading a default back.
-- A probe that creates scene objects, changes settings or assigns materials must run through the `max-test` skill's runner (it refuses unsaved scenes and works in an empty one). A pure lookup (`showClass`, `classOf` of a new material) may run directly.
+- A probe that creates scene objects, changes settings or assigns materials must run through the `max-test` skill's runner (it works in an empty one). A pure lookup (`showClass`, `classOf` of a new material) may run directly.
 - Check the Autodesk online MAXScript docs before concluding something is impossible or asking the user.
 - A newly verified fact that cost real effort goes into the matching `docs/verified/*.md` file only after it was actually checked in Max.
 - Renderers: V-Ray and Arnold are not on every machine. Guard with `AlecTools_hasVRay()` / `AlecTools_hasArnold()`, and everything created must work on GPU.

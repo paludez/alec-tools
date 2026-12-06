@@ -1,6 +1,7 @@
 """Shared Max-style caddy for Alec Tools: frameless and dark, it opens in the active viewport, at the spot it was left in a viewport
-(the first time the middle), with a title band, rows of options and OK / Cancel buttons at the bottom. The help is a small info icon
-whose tooltip explains the caddy (add_help: at the right end of the title band, help_icon: an icon to place in a row of one's own).
+(the first time the middle), with a title band and rows of options. At the right end of the band: Reset (add_reset), OK, Cancel
+and Cancel last; the help, a small info icon whose tooltip explains the caddy, right after the title (add_help; help_icon: an
+icon to place in a row of one's own).
 A tool subclasses Caddy, adds its rows in build(), overrides ok()
 and, when closing must undo something (a preview), closed(). Only one caddy is open at a time; AlecTools_caddyOpen holds its section
 ("" when none), so MAXScript can tell, and AlecTools_closeCaddy (lib/common.ms) closes it.
@@ -62,10 +63,13 @@ QPushButton {{ background: {chip}; color: {text}; border: none; border-radius: 3
 QPushButton:hover {{ background: {chip_hover}; }}
 QPushButton:checked {{ background: {accent}; color: {value}; }}
 QPushButton:disabled {{ background: transparent; color: {disabled}; }}
-QPushButton#ok, QPushButton#cancel, QPushButton#reset {{ min-width: 52px; padding: 3px 10px; }}
-QPushButton#ok {{ color: {ok}; font-weight: bold; }}
+QPushButton#ok, QPushButton#cancel, QPushButton#reset {{ background: transparent; color: {muted}; font-size: 13px; font-weight: bold;
+    min-width: 18px; max-width: 18px; min-height: 18px; max-height: 18px; padding: 0px; }}
+QPushButton#ok {{ color: {ok}; }}
 QPushButton#ok:hover {{ background: {ok}; color: {dark_text}; }}
 QPushButton#cancel:hover {{ background: {error}; color: {value}; }}
+QPushButton#reset:hover {{ background: {chip_hover}; color: {value}; }}
+QPushButton[footer="true"] {{ min-width: 52px; padding: 3px 10px; }}
 #section {{ color: {title}; font-weight: bold; padding: 4px 1px 0px 1px; }}
 #result {{ color: {result}; padding: 1px 2px; }}
 """.format(**COLORS)
@@ -123,6 +127,19 @@ def toolbar_setting(name, default):
 
 def help_shown():
     return toolbar_setting("showHelp", True)
+
+
+# the snap mark of the viewport tools (lib/objectSnap.ms): side in pixels and color, unless the settings editor's file says otherwise
+SNAP_SIZE = 16
+SNAP_COLOR = "#ffff00"
+
+
+def snap_size():
+    return int(toolbar_setting("snapSize", SNAP_SIZE))
+
+
+def snap_color():
+    return str(toolbar_setting("snapColor", SNAP_COLOR))
 
 
 # the folders set in the toolbar editor where texture dialogs start, the ones that exist on this machine
@@ -590,6 +607,36 @@ class ToggleKey(QtCore.QObject):
         return True
 
 
+# Max shortcuts that work on a caddy too: key: its Main UI action (Snaps Toggle, Wireframe / Shaded, Edged Faces)
+MAX_KEYS = {QtCore.Qt.Key_S: "40072", QtCore.Qt.Key_F3: "415", QtCore.Qt.Key_F4: "369"}
+
+
+# a box where letters are text (a name, a path), not a value: a value box has a ladder or a validator
+def types_text(widget):
+    if isinstance(widget, (QtWidgets.QTextEdit, QtWidgets.QPlainTextEdit)):
+        return True
+    if isinstance(widget, QtWidgets.QComboBox):
+        return widget.isEditable()
+    return isinstance(widget, QtWidgets.QLineEdit) and not isinstance(widget, LadderMouse) and widget.validator() is None
+
+
+# Max turns its shortcuts off while a text box has the focus, and a caddy that holds the keyboard (create) keeps them from Max:
+# S, F3 and F4 run Max's action from any caddy. A letter the caddy uses (OWN_KEYS) or types as text stays with it
+class MaxKeys(QtCore.QObject):
+    def __init__(self, caddy):
+        super().__init__(caddy)
+        self.caddy = caddy
+
+    def eventFilter(self, watched, event):
+        if event.type() != QtCore.QEvent.KeyPress or event.key() not in MAX_KEYS or event.modifiers() & SHORTCUT_MODIFIERS:
+            return False
+        if event.text() and (event.text().upper() in self.caddy.OWN_KEYS or types_text(watched)):
+            return False
+        if not event.isAutoRepeat():
+            rt.actionMan.executeAction(0, MAX_KEYS[event.key()])
+        return True
+
+
 VK_LBUTTON = 0x01
 VK_RBUTTON = 0x02
 # how often ViewportClicks reads the mouse buttons, and how many reads after both are up it waits for Max to handle the release
@@ -733,10 +780,10 @@ class Caddy(QtWidgets.QFrame):
     CANCEL_EVENT = QtCore.QEvent.Type(QtCore.QEvent.registerEventType())
 
     # section: the caddy's name in AlecTools.ini (where it was left) and in AlecTools_caddyOpen.
-    # OK and Cancel are buttons at the bottom (ok_text / cancel_text for other words, e.g. Start).
+    # OK and Cancel are icon buttons in the title band, ok_tip / cancel_tip their tooltips.
     # bare: no title band and no OK / Cancel (a keyboard-only caddy such as Move's), opened at the mouse.
     # buttons=False: the title band but no OK / Cancel (a caddy whose own buttons do the work, such as Max Settings)
-    def __init__(self, section, title, ok_tip, cancel_tip, bare=False, ok_text="OK", cancel_text="Cancel", buttons=True):
+    def __init__(self, section, title, ok_tip, cancel_tip, bare=False, buttons=True):
         super().__init__(GetQMaxMainWindow(), QtCore.Qt.Tool | QtCore.Qt.FramelessWindowHint)
         self.setObjectName(OBJECT_NAME)
         self.section = section
@@ -753,11 +800,11 @@ class Caddy(QtWidgets.QFrame):
         self.footer.setSpacing(4)
         # a full caddy: the title as a band across the top, edge to edge, and the rest inside the margins under it
         self.body = QtWidgets.QVBoxLayout() if not bare else QtWidgets.QVBoxLayout(self)
-        # under the band as much room as under OK / Cancel
         self.body.setContentsMargins(6, 6 if not bare else 4, 6, 6)
         self.body.setSpacing(4)
-        # the band's row: the title, then room for the help icon at its right end (add_help); None on a bare caddy
+        # the band's row: the title and the help icon, then Reset, OK and Cancel at its right end; None on a bare caddy
         self.title_row = None
+        self.ok_button = None
         if not bare:
             outer = QtWidgets.QVBoxLayout(self)
             outer.setContentsMargins(1, 1, 1, 0)
@@ -774,12 +821,13 @@ class Caddy(QtWidgets.QFrame):
             outer.addWidget(band)
             outer.addLayout(self.body)
             if buttons:
-                self.footer.addStretch()
-                self.footer.addWidget(self.footer_button("ok", ok_text, ok_tip, self.ok))
-                self.footer.addWidget(self.footer_button("cancel", cancel_text, cancel_tip, self.cancel))
+                self.ok_button = self.band_button("ok", "✓", ok_tip, self.ok)
+                self.title_row.addWidget(self.ok_button)
+                self.title_row.addWidget(self.band_button("cancel", "✕", cancel_tip, self.cancel))
         self.body.addLayout(self.rows)
         self.build()
-        if not bare and buttons:
+        if self.footer.count():
+            self.footer.addStretch()
             self.body.addSpacing(2)
             self.body.addLayout(self.footer)
 
@@ -809,7 +857,7 @@ class Caddy(QtWidgets.QFrame):
                 self.clicked_away()
         super().changeEvent(event)
 
-    def footer_button(self, name, text, tip, slot):
+    def band_button(self, name, text, tip, slot):
         b = QtWidgets.QPushButton()
         b.setObjectName(name)
         b.setText(text)
@@ -819,10 +867,17 @@ class Caddy(QtWidgets.QFrame):
         b.clicked.connect(slot)
         return b
 
-    # a button at the bottom, on the left, away from OK and Cancel (e.g. Reset)
+    # Reset: an icon button in the title band, before OK
+    def add_reset(self, tip, slot):
+        b = self.band_button("reset", "↺", tip, slot)
+        self.title_row.insertWidget(self.title_row.indexOf(self.ok_button), b)
+        return b
+
+    # a text button in a row at the bottom, left to right in the order added (e.g. the toolbar editor's Apply)
     def add_footer_button(self, name, text, tip, slot):
-        b = self.footer_button(name, text, tip, slot)
-        self.footer.insertWidget(0, b)
+        b = self.band_button(name, text, tip, slot)
+        b.setProperty("footer", True)
+        self.footer.addWidget(b)
         return b
 
     # a row: the label on the left, a widget or a layout on the right
@@ -913,14 +968,14 @@ class Caddy(QtWidgets.QFrame):
     def help_icon(self, text):
         return HelpIcon(text) if help_shown() else None
 
-    # the help icon at the right end of the title band; on a bare caddy at the top right corner, on a small row of its own.
+    # the help icon right after the title in the title band; on a bare caddy at the top right corner, on a small row of its own.
     # Gives the icon, or None when the mini help is off
     def add_help(self, text):
         icon = self.help_icon(text)
         if icon is None:
             return None
         if self.title_row is not None:
-            self.title_row.addWidget(icon, 0, QtCore.Qt.AlignVCenter)
+            self.title_row.insertWidget(1, icon, 0, QtCore.Qt.AlignVCenter)
         else:
             row = QtWidgets.QHBoxLayout()
             row.addStretch()
@@ -1114,9 +1169,12 @@ def at_mouse(caddy):
 
 # closes a caddy still open (from this tool or another), then shows the new one in the active viewport
 def show(caddy):
+    caddy.max_keys = MaxKeys(caddy)
     if caddy.KEY_TOGGLES:
         caddy.toggle_key = ToggleKey(caddy)
-        for widget in [caddy] + caddy.findChildren(QtWidgets.QWidget):
+    for widget in [caddy] + caddy.findChildren(QtWidgets.QWidget):
+        widget.installEventFilter(caddy.max_keys)
+        if caddy.KEY_TOGGLES:
             widget.installEventFilter(caddy.toggle_key)
     close_all()
     caddy.adjustSize()

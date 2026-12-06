@@ -24,11 +24,9 @@ global AlecTest_copyScene = fn copyScene =
 	)
 )
 
--- Refuses a scene with unsaved changes. Otherwise the test runs in an empty scene, which is reset again at the end; the user
--- reopens their own file. A tool still running (startTool) would hold the test until a right click: max select ends it.
+-- The test runs in an empty scene, which is reset again at the end; the open scene is copied to the temp folder first. A tool still running (startTool) would hold the test until a right click: max select ends it.
 global AlecTest_run = fn run testFile =
 (
-	if getSaveRequired() do return "REFUSED: the open scene has unsaved changes, nothing was run"
 	local sceneFile = maxFilePath + maxFileName
 	local sceneCopy = AlecTest_copyScene()
 	max select

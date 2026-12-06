@@ -60,7 +60,7 @@ class Editor(AlecTools_caddy.Caddy):
     dialog_open = False
 
     def __init__(self):
-        super().__init__(EDITOR_NAME, "Edit Alec Tools Toolbar", "Keep the changes", "Put the saved toolbar back")
+        super().__init__(EDITOR_NAME, "Alec Tools Settings","Keep the changes", "Put the saved toolbar back")
 
     def build(self):
         self.setStyleSheet(self.styleSheet() + STYLE)
@@ -101,6 +101,8 @@ class Editor(AlecTools_caddy.Caddy):
         self.ladder_pixels = self.spin("Ladder drag: pixels per step", 1, 40, None)
         self.world_color = self.color("World icon color")
         self.local_color = self.color("Local icon color")
+        self.snap_size = self.spin("Snap mark size", 6, 40, None)
+        self.snap_color = self.color("Snap mark color")
         self.show_help = self.add_toggle("Mini help on the tools' caddies", "Show", True, lambda: None)
         self.map_folders = QtWidgets.QListWidget()
         self.map_folders.setDragDropMode(QtWidgets.QAbstractItemView.InternalMove)
@@ -114,8 +116,8 @@ class Editor(AlecTools_caddy.Caddy):
         folders.addLayout(folder_buttons)
         self.add_row("Map folders", folders)
 
-        self.add_footer_button("reset", "Apply", "Show the changes on the toolbar", self.apply)
-        self.add_footer_button("reset", "Defaults", "Fill in the default toolbar (OK keeps it)",
+        self.add_footer_button("apply", "Apply", "Show the changes on the toolbar", self.apply)
+        self.add_footer_button("defaults", "Defaults", "Fill in the default toolbar (OK keeps it)",
                                lambda: self.fill(json.loads(json.dumps(AlecToolbar.DEFAULTS))))
         self.fill(self.saved)
 
@@ -179,6 +181,8 @@ class Editor(AlecTools_caddy.Caddy):
         self.ladder_pixels.show_value(config["ladderPixels"])
         self.world_color.set_color(config["worldColor"])
         self.local_color.set_color(config["localColor"])
+        self.snap_size.show_value(config["snapSize"])
+        self.snap_color.set_color(config["snapColor"])
         self.show_help.setChecked(config["showHelp"])
         self.map_folders.clear()
         self.map_folders.addItems(config["mapFolders"])
@@ -194,6 +198,8 @@ class Editor(AlecTools_caddy.Caddy):
             "ladderPixels": int(self.ladder_pixels.value),
             "worldColor": self.world_color.color,
             "localColor": self.local_color.color,
+            "snapSize": int(self.snap_size.value),
+            "snapColor": self.snap_color.color,
             "showHelp": self.show_help.isChecked(),
             "mapFolders": [self.map_folders.item(i).text() for i in range(self.map_folders.count())],
         }

@@ -4,7 +4,7 @@ fileIn (getFilenamePath (getThisScriptFilename()) + "dimension_common.ms")
 AlecTools_forgetSettings()
 viewport.setType #view_top
 global D_u60 = [cos 60, sin 60, 0]
-AlecTools_createUcs = matrix3 1
+AlecTools_ucs = matrix3 1
 T_check "sector: inside, outside, side 1 extended, side 2 extended" \
 	(AlecDimension_sector D_x D_u60 (D_p 30 5) == 1 and AlecDimension_sector D_x D_u60 (D_p 210 5) == 2 and \
 	AlecDimension_sector D_x D_u60 (D_p 120 5) == 3 and AlecDimension_sector D_x D_u60 (D_p 300 5) == 4)
@@ -23,7 +23,7 @@ AlecDimension_section = "DimensionAngle"
 global D_angles = #(#(30, 60.0), #(210, 300.0), #(120, 120.0), #(300, 120.0))
 for i = 1 to 4 do
 (
-	AlecDimension_createReset 1 0
+	AlecDimension_createReset 1 0 0
 	D_click [10, 20, 5]
 	D_hover [60, 20, 5]
 	D_click ([10, 20, 5] + D_p 0 100)
@@ -40,7 +40,7 @@ for i = 1 to 4 do
 )
 
 -- 2 lines
-AlecDimension_createReset 2 0
+AlecDimension_createReset 2 0 0
 D_click [50, 0, 0]
 D_click [100, 0, 0]
 D_click (D_p 60 30)
@@ -50,18 +50,18 @@ T_check "2 lines: placing after 4 points" (AlecDimension_stage == #arc and AlecD
 D_click (D_p 30 40)
 T_check "angle 2 lines: value and vertex" (T_near (D_value (D_made())) 60 and D_at (D_made()).transform.row4 [0, 0, 0])
 delete (D_dims())
-AlecDimension_createReset 2 0
+AlecDimension_createReset 2 0 0
 for p in #([0, 0, 0], [10, 0, 0], [0, 5, 0], [10, 5, 0]) do D_click p
 T_check "2 lines parallel: fourth dropped" (AlecDimension_stage == #angle and AlecDimension_picked.count == 3)
 
 -- flat on a plane, and sides on one line
-AlecDimension_createReset 1 1
+AlecDimension_createReset 1 1 0
 D_click [0, 0, 0]
 D_click [100, 0, 30]
 D_click [0, 100, 70]
 T_check "angle flat: points moved onto the grid" (AlecDimension_stage == #arc and T_near (AlecDimension_angleArc AlecDimension_placed[1][2] AlecDimension_placed[1][3] 1)[2] 90)
 AlecDimension_removePreview()
-AlecDimension_createReset 1 0
+AlecDimension_createReset 1 0 0
 for p in #([0, 0, 0], [10, 0, 0], [20, 0, 0]) do D_click p
 T_check "angle: sides on one line, third dropped" (AlecDimension_stage == #angle and AlecDimension_picked.count == 2)
 
@@ -71,7 +71,7 @@ AlecDimension_section = "DimensionRadius"
 global D_circle = #([60, 20, 0], [10, 70, 0], [-40, 20, 0])  -- center [10, 20, 0], radius 50
 for i = 1 to 2 do
 (
-	AlecDimension_createReset i 0
+	AlecDimension_createReset i 0 0
 	D_click D_circle[1]
 	D_click D_circle[2]
 	D_hover D_circle[3]
@@ -95,7 +95,7 @@ for i = 1 to 2 do
 )
 global D_rst = AlecDimension_standard()
 T_check "radius text with the prefix" (D_rst["prefixR"] == "R")
-AlecDimension_createReset 1 0
+AlecDimension_createReset 1 0 0
 for p in #([0, 0, 0], [10, 0, 0], [20, 0, 0]) do D_click p
 T_check "radius: 3 points on one line, third dropped" (AlecDimension_stage == #circle and AlecDimension_picked.count == 2)
 

@@ -34,13 +34,13 @@ DEFAULTS = {
         SEPARATOR, SEPARATOR,
         "ReloadAlecTools", "EditToolbar", "IconBrowser", "MaxSettings",
         SEPARATOR,
-        "MidBetween", "Distribute", "BBox", "CreateBox", "CreateCylinder", "AlignFaces",
+        "MidBetween", "Distribute", "BBox", "CreateBox", "CreateCylinder", "CreatePolyline", "AlignFaces",
         SEPARATOR,
         "SME_GetFromSelection", "MatchMaterial",
         SEPARATOR,
         "MeasureClearance", "MeasureGap", "MeasureAngle", "MeasureBBox", "Measure",
         SEPARATOR,
-        "DimensionLinear", "DimensionAngle", "DimensionRadius", "DimensionSettings",
+        "DimensionLinear", "DimensionBaseline", "DimensionAngle", "DimensionRadius", "DimensionSettings",
         SEPARATOR,
         "UsePivotPointCenter", "UseSelectionCenter", "UseTransformCoordinateCenter",
         SEPARATOR,
@@ -56,6 +56,9 @@ DEFAULTS = {
     # the colors of the World and Local rows' icons, so they are told apart at a glance
     "worldColor": "#00aaff",
     "localColor": "#55ff7f",
+    # the snap mark of the viewport tools (read by AlecTools_caddy.snap_size / snap_color)
+    "snapSize": AlecTools_caddy.SNAP_SIZE,
+    "snapColor": AlecTools_caddy.SNAP_COLOR,
     # the mini help on the tools' caddies (read by AlecTools_caddy.help_shown)
     "showHelp": True,
     # folders texture dialogs start in: with several, a menu asks which (read by AlecTools_caddy.map_folders)

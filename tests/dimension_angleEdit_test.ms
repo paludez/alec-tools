@@ -10,9 +10,9 @@ global D_ea = AlecDimension_create "angle" (matrix3 1) #([0, 0, 0], D_p 0 100, D
 global D_er = AlecDimension_create "diameter" (matrix3 1) #([0, 0, 0], D_p 0 50) offset:70.0
 global D_erad = AlecDimension_create "radius" (transMatrix [300, 0, 0]) #([0, 0, 0], D_p 0 50) offset:25.0
 select D_ea
-T_check "selected: an angle alone" ((AlecDimension_selected()).count == 1)
+T_check "selected: an angle alone" ((AlecDimension_selected #angle).count == 1 and (AlecDimension_selected #linear).count == 0)
 select #(D_er, D_erad)
-T_check "selected: radius and diameter together" ((AlecDimension_selected()).count == 2)
+T_check "selected: radius and diameter together" ((AlecDimension_selected #radius).count == 2)
 clearSelection()
 AlecDimension_editOpen #(D_ea)
 AlecDimension_stage = #moveOffset

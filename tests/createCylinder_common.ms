@@ -6,7 +6,7 @@ global CC_bounds = fn bounds n = nodeGetBoundingBox n (matrix3 1)
 global CC_screen = fn screen p = (gw.setTransform (matrix3 1); local s = gw.wTransPoint p; [s.x, s.y])
 
 fileIn (AlecTools_path "tools/create/createCylinder.ms")
-global CC_saved = #(AlecTools_createUcs, AlecTools_recallSettings "Create" (AlecTools_CreateSettings()), deepCopy AlecCreateCylinder_segs)
+global CC_saved = #(AlecTools_ucs, AlecTools_recallSettings "Create" (AlecTools_CreateSettings()), deepCopy AlecCreateCylinder_segs)
 
 python.Execute @"
 import re
@@ -29,7 +29,8 @@ def cc_icon():
 AlecTools_createShapes = AlecCreateCylinder_shapes()
 AlecTools_createShape = AlecTools_createShapes[1]
 AlecTools_createOptions = AlecTools_CreateSettings()
-AlecTools_createUcs = matrix3 1
+AlecTools_ucs = matrix3 1
+AlecTools_ucsPlane = #top
 AlecTools_createReset()
 global CC_count = objects.count
 global CC_made
@@ -39,7 +40,7 @@ global CC_frame = transMatrix [10, 20, 0]
 global CC_finish = fn finish =
 (
 	AlecTools_closeCaddy()
-	AlecTools_createUcs = CC_saved[1]
+	AlecTools_ucs = CC_saved[1]
 	AlecTools_createOptions = CC_saved[2]
 	AlecTools_rememberSettings "Create" CC_saved[2]
 	AlecCreateCylinder_segs = CC_saved[3]

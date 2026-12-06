@@ -177,10 +177,11 @@ tool AlecRefTransform_tool
 	on mousePoint clickno do if clickno != 2 do
 	(
 		AlecRefTransform_carry = altKey
-		if AlecRefTransform_click worldPoint then #stop
+		local p = AlecTools_snappedWorld worldPoint
+		if AlecRefTransform_click p then #stop
 		else
 		(
-			AlecRefTransform_cursor = worldPoint
+			AlecRefTransform_cursor = p
 			AlecRefTransform_show()
 		)
 	)
@@ -188,7 +189,7 @@ tool AlecRefTransform_tool
 	(
 		AlecRefTransform_carry = altKey
 		AlecRefTransform_snap = AlecTools_snapPoint worldPoint
-		AlecRefTransform_track worldPoint
+		AlecRefTransform_track (AlecTools_snappedWorld worldPoint)
 	)
 	on freeMove do track()
 	on mouseMove clickno do track()
@@ -196,6 +197,7 @@ tool AlecRefTransform_tool
 	(
 		if not AlecRefTransform_committed do AlecRefTransform_restore()
 		AlecRefTransform_overlay = undefined
+		AlecTools_freePick()
 		AlecTools_endOverlayTool()
 	)
 )

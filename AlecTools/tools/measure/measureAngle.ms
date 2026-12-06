@@ -140,7 +140,7 @@ tool AlecMeasureAngle_tool
 		AlecTools_ctrlSeen()
 		if not (AlecTools_overCaddy()) do
 		(
-			AlecMeasureAngle_cursor = worldPoint
+			AlecMeasureAngle_cursor = AlecTools_snappedWorld worldPoint
 			AlecMeasureAngle_snap = AlecTools_snapPoint worldPoint
 			AlecMeasureAngle_show()
 		)
@@ -164,14 +164,15 @@ tool AlecMeasureAngle_tool
 		else
 		(
 			if AlecMeasureAngle_fixed.count == 4 do AlecMeasureAngle_fixed = #()
-			append AlecMeasureAngle_fixed worldPoint
-			AlecMeasureAngle_cursor = worldPoint
+			AlecMeasureAngle_cursor = AlecTools_snappedWorld worldPoint
+			append AlecMeasureAngle_fixed AlecMeasureAngle_cursor
 			AlecMeasureAngle_show()
 		)
 	)
 	on stop do
 	(
 		AlecMeasureAngle_overlay = undefined
+		AlecTools_freePick()
 		AlecTools_endOverlayTool()
 		AlecMeasureAngle_ended()
 	)

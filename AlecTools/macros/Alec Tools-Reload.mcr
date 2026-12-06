@@ -1,7 +1,7 @@
 macroScript ReloadAlecTools
 category:"Alec Tools"
-toolTip:"Setup - Reload"
-buttonText:"Setup - Reload"
+toolTip:"Settings - Reload"
+buttonText:"Settings - Reload"
 iconName:":/Icons/RenderFrameWindow/Reload_24.png"
 (
 	on execute do

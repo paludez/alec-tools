@@ -231,7 +231,7 @@ fn AlecMidBetween_pickPivot sess =
 fn AlecMidBetween_pickSnapPoint sess =
 (
 	local points = sess.points
-	local text = "click point " + ((points.count + 1) as string) + " (snaps on)"
+	local text = "click point " + ((points.count + 1) as string) + " (snaps: S)"
 	if points.count == 0 then pickPoint snap:#3D prompt:("Mid Between: " + text)
 	else pickPoint snap:#3D rubberBand:points[points.count] prompt:("Mid Between: " + text)
 )

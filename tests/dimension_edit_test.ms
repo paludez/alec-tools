@@ -2,7 +2,7 @@
 fileIn (getFilenamePath (getThisScriptFilename()) + "dimension_common.ms")
 
 viewport.setType #view_top
-AlecTools_createUcs = matrix3 1
+AlecTools_ucs = matrix3 1
 AlecDimension_kind = #linear
 AlecDimension_section = "DimensionLinear"
 
@@ -55,7 +55,7 @@ T_check "re-pick horizontal: axis and line stay" (D_at D_rp.tm.row1 D_x and T_ne
 
 -- selection decides: edit or create
 select #(D_e, D_h2)
-T_check "selected dimensions are edited" ((AlecDimension_selected()).count == 2)
+T_check "selected dimensions are edited" ((AlecDimension_selected #linear).count == 2)
 clearSelection()
 
 -- the caddies open and close

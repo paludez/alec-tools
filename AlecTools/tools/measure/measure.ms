@@ -122,15 +122,15 @@ tool AlecMeasure_tool
 	-- the first click comes twice, on press (1) and on release (2): the release is skipped
 	on mousePoint clickno do if clickno != 2 do
 	(
-		append AlecMeasure_fixed worldPoint
-		AlecMeasure_cursor = worldPoint
+		AlecMeasure_cursor = AlecTools_snappedWorld worldPoint
+		append AlecMeasure_fixed AlecMeasure_cursor
 		AlecMeasure_show()
 	)
 	fn track =
 	(
 		AlecTools_ctrlSeen()
 		AlecMeasure_snap = AlecTools_snapPoint worldPoint
-		if AlecMeasure_fixed.count > 0 do AlecMeasure_cursor = worldPoint
+		if AlecMeasure_fixed.count > 0 do AlecMeasure_cursor = AlecTools_snappedWorld worldPoint
 		AlecMeasure_show()
 	)
 	on freeMove do track()
@@ -138,6 +138,7 @@ tool AlecMeasure_tool
 	on stop do
 	(
 		AlecMeasure_overlay = undefined
+		AlecTools_freePick()
 		AlecTools_endOverlayTool()
 	)
 )

@@ -8,9 +8,9 @@ import AlecTools_caddy
 
 # the style values: (key, label, kind, extra, commands that use it, column); kind: float (extra = (decimals, minimum)),
 # bool, choice (extra = [(label, value)]), font, text, color; column: GEOMETRY or TEXT
-ALL = ("linear", "angle", "radius")
-LINES = ("linear", "angle")
-LENGTHS = ("linear", "radius")
+ALL = ("linear", "angle", "radius", "baseline")
+LINES = ("linear", "angle", "baseline")
+LENGTHS = ("linear", "radius", "baseline")
 GEOMETRY = "Geometry"
 TEXT = "Text"
 STYLE_ROWS = [
