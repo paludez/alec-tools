@@ -19,7 +19,7 @@ Pick the rows that match the task and read those doc sections first:
 | a caddy (Qt panel with options) | `docs/patterns/caddy.md`, `docs/patterns/caddy-help.md` | `tools/create/bbox.ms` + `tools/create/bboxCaddy.py`, or `tools/transform/distribute.ms` + `tools/transform/distributeCaddy.py` |
 | Esc, Cancel, key handling, closing | `docs/patterns/esc.md` — mandatory, no exceptions | — |
 | a popup at the mouse | `docs/patterns/caddy.md` | `tools/transform/typeTransform.ms` + `tools/transform/typeTransformCaddy.py` |
-| picks or clicks in a viewport | `docs/patterns/viewport.md`, `docs/verified/viewport-picks.md` | `tools/transform/midBetween.ms` (picks), `tools/measure/measureAngle.ms` (a measuring `tool`) |
+| picks or clicks in a viewport | `docs/patterns/viewport.md`, `docs/verified/viewport-picks.md` | `tools/transform/distribute.ms` (picks from a caddy), `tools/measure/measureAngle.ms` (a measuring `tool`) |
 | macros, shortcuts, icons | `docs/patterns/macros.md`, `docs/verified/macros.md` | any `AlecTools/macros/*.mcr` |
 | the toolbar | `docs/patterns/toolbar.md` | — |
 | materials, maps, lights, render | `docs/verified/materials.md` (+ `sme.md`, `lights.md`) | `tools/convert/universalConverter.ms` |

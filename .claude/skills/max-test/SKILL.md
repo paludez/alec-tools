@@ -14,7 +14,7 @@ description: Run an Alec Tools test (tests/*_test.ms) inside 3ds Max through 3ds
 
    The same way for any other MAXScript (probes): `mx.tools.execute_maxscript(code=...)`. Keep `globalVars.get`: a plain `AlecTest_run` in the same call is compiled before `fileIn` defines it and fails with "got: undefined". Use the real absolute path of this skill folder if the repo lives elsewhere.
 
-   `AlecTest_run` saves a copy of the scene to the temp folder, resets to an empty scene, runs the test and resets again. It never uses Hold. A `SCENE was ...` line means the user's file was closed: tell them its path and the copy's path. Never run test code straight in the user's scene.
+   `AlecTest_run` resets to an empty scene (no copy of the open scene is saved: the user's choice), runs the test and resets again. It never uses Hold. Never run test code straight in the user's scene.
 
 2. The result is only what is not a `PASS` line: the failure count, the `FAIL <label>` lines, any other printed text, and `EXCEPTION ...` if the test threw. `AlecTest_run` already calls `AlecTools_reload()` first.
 

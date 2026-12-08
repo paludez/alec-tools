@@ -27,10 +27,7 @@ global AlecDimension_stopping                 -- the tool is stopped on purpose:
 global AlecDimension_wanted                   -- create: the caddy's 2 choices to start the command with
 global AlecDimension_session                  -- edit: what is being edited
 global AlecDimension_preview                  -- the dimension that follows the mouse
-global AlecDimension_frozen                   -- #(node, isFrozen, showFrozenInGray) of the nodes kept out of the snaps
-global AlecDimension_snapFrozenWas
 global AlecDimension_continueFrom             -- edit Continue: #(frame, placement, style) the create command chains from
-if AlecDimension_frozen == undefined do AlecDimension_frozen = #()
 
 -- planes: 0 From points (angle), 1 Grid / UCS, 2 Face, 3 Facing view, 4 3 points; directions: 1 Aligned, 2 X, 3 Y (the plane's axes)
 global AlecDimension_stage = #first           -- create: #face #points, #first #second #offset #chain #more, #angle #arc, #circle #leader;
@@ -284,32 +281,6 @@ fn AlecDimension_repick s points =
 	)
 )
 
--- snaps: the nodes that follow the mouse are frozen and Snap to Frozen is off, so no snap catches them
-
-fn AlecDimension_keepFromSnaps nodes =
-(
-	if AlecDimension_snapFrozenWas == undefined do AlecDimension_snapFrozenWas = snapMode.toFrozen
-	snapMode.toFrozen = false
-	with undo off for n in nodes where isValidNode n do
-	(
-		append AlecDimension_frozen #(n, n.isFrozen, n.showFrozenInGray)
-		n.showFrozenInGray = false
-		n.isFrozen = true
-	)
-)
-
-fn AlecDimension_releaseSnaps =
-(
-	with undo off for f in AlecDimension_frozen where isValidNode f[1] do
-	(
-		f[1].isFrozen = f[2]
-		f[1].showFrozenInGray = f[3]
-	)
-	AlecDimension_frozen = #()
-	if AlecDimension_snapFrozenWas != undefined do snapMode.toFrozen = AlecDimension_snapFrozenWas
-	AlecDimension_snapFrozenWas = undefined
-)
-
 -- create
 
 -- the style of new dimensions: the one last chosen in this scene, Standard when that one is gone
@@ -332,7 +303,7 @@ fn AlecDimension_chooseStyle name =
 
 fn AlecDimension_removePreview =
 (
-	AlecDimension_releaseSnaps()
+	AlecTools_releaseSnaps()
 	if isValidNode AlecDimension_preview do with undo off delete AlecDimension_preview
 	AlecDimension_preview = undefined
 )
@@ -463,7 +434,7 @@ fn AlecDimension_makePreview =
 		AlecDimension_preview = AlecDimension_create AlecDimension_dimKind AlecDimension_frame p[1] offset:p[2] direction:p[3] \
 			styleName:(AlecDimension_currentStyle()) helper:false
 	)
-	AlecDimension_keepFromSnaps #(AlecDimension_preview)
+	AlecTools_keepFromSnaps #(AlecDimension_preview)
 )
 
 -- the placement with the line, arc or leader through the mouse
@@ -932,7 +903,7 @@ fn AlecDimension_editAccept =
 	local sess = AlecDimension_session
 	if sess != undefined do
 	(
-		AlecDimension_releaseSnaps()
+		AlecTools_releaseSnaps()
 		AlecDimension_editShow sess.originals
 		local label = AlecDimension_title AlecDimension_kind
 		undo label on
@@ -959,7 +930,7 @@ fn AlecDimension_editEnd =
 (
 	if AlecDimension_session != undefined do
 	(
-		AlecDimension_releaseSnaps()
+		AlecTools_releaseSnaps()
 		AlecDimension_editShow AlecDimension_session.originals
 		AlecDimension_session = undefined
 		redrawViews()
@@ -1110,9 +1081,9 @@ fn AlecDimension_runPick =
 	(
 		AlecDimension_stage = pick
 		AlecDimension_picked = #()
-		AlecDimension_keepFromSnaps sess.nodes
+		AlecTools_keepFromSnaps sess.nodes
 		AlecTools_withPickTag (AlecDimension_prompt()) AlecDimension_withSnaps
-		AlecDimension_releaseSnaps()
+		AlecTools_releaseSnaps()
 		-- a pick ended half way shows what was there before it
 		if AlecDimension_session != undefined do AlecDimension_editShow sess.pending
 		if AlecDimension_continueFrom != undefined do AlecDimension_continueNow()

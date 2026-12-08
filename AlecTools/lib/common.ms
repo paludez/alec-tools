@@ -2,7 +2,7 @@
 
 -- the Python side: lib/ and every group folder of tools/ go on sys.path once here, so a tool's .py imports AlecTools_caddy or any
 -- tools/ module by name; the modules imported by name are reloaded at every load (each after those it imports), so a Reload picks up
--- their changes
+-- their changes. A new module imported by name joins this list, or its changes need a Max restart
 python.Execute "
 import os, sys, importlib
 from pymxs import runtime as rt
@@ -11,7 +11,7 @@ _groups = [os.path.join(_tools, _d) for _d in sorted(os.listdir(_tools)) if _d !
 for _p in [rt.AlecTools_path('lib')] + _groups:
     if _p not in sys.path:
         sys.path.append(_p)
-for _m in ('AlecTools_caddy', 'AlecTools_createCaddy', 'dimensionStyleRows', 'smeCursor', 'smeWire'):
+for _m in ('AlecTools_caddy', 'AlecTools_createCaddy', 'AlecTools_commandBar', 'dimensionStyleRows', 'smeCursor', 'smeWire'):
     if _m in sys.modules:
         importlib.reload(sys.modules[_m])
 "
@@ -138,6 +138,12 @@ fn AlecTools_runCaddyTool section file fnName =
 -- a tool that is its own caddy (no options): pressed again, it closes
 fn AlecTools_toggleTool section file call = if not (AlecTools_closeIfOpen section) do AlecTools_runTool file call
 
+-- a tool with modes, one macro each (Transform Bar; its caddy in MODE_MACROS of lib/AlecTools_caddy.py): with its caddy open,
+-- <prefix>_switch #mode switches to mode (false: already in it, the caddy closes); else <prefix>_run #mode starts it
+fn AlecTools_toggleModeTool section file prefix mode =
+	if AlecTools_caddyOpen != section then AlecTools_runTool file (prefix + "_run #" + mode)
+	else if not (execute (prefix + "_switch #" + mode)) do AlecTools_closeCaddy()
+
 -- Move, Rotate, Scale, Transform Popup and Material Create give way to each other (SWITCH_MACROS in lib/AlecTools_caddy.py): pressed again,
 -- the tool's own caddy closes (cancelled); otherwise the one of the group that is open is accepted first, its change kept, and the tool
 -- starts. file is a .py (the tool is its own caddy) or a .ms that call runs. Its shortcut is learned for the open caddy to recognise
@@ -181,6 +187,37 @@ fn AlecTools_snapsBack =
 (
 	if AlecTools_snapsWere != undefined do snapMode.active = AlecTools_snapsWere
 	AlecTools_snapsWere = undefined
+)
+
+global AlecTools_snapHeld = #()            -- #(node, isFrozen, showFrozenInGray) of the nodes kept out of the snaps
+global AlecTools_snapFrozenWas = undefined -- Max's Snap to Frozen Objects before them
+
+-- nodes that follow the mouse kept out of the snaps (else the snap catches their own points under the cursor and holds them):
+-- frozen, not drawn gray, Snap to Frozen off; still selected and movable by a script. A node already kept is skipped
+fn AlecTools_keepFromSnaps nodes =
+(
+	if AlecTools_snapFrozenWas == undefined do AlecTools_snapFrozenWas = snapMode.toFrozen
+	snapMode.toFrozen = false
+	local held = for h in AlecTools_snapHeld collect h[1]
+	with undo off for n in nodes where isValidNode n and (findItem held n) == 0 do
+	(
+		append AlecTools_snapHeld #(n, n.isFrozen, n.showFrozenInGray)
+		n.showFrozenInGray = false
+		n.isFrozen = true
+	)
+)
+
+-- the nodes AlecTools_keepFromSnaps kept given back to the snaps, as they were
+fn AlecTools_releaseSnaps =
+(
+	with undo off for h in AlecTools_snapHeld where isValidNode h[1] do
+	(
+		h[1].isFrozen = h[2]
+		h[1].showFrozenInGray = h[3]
+	)
+	AlecTools_snapHeld = #()
+	if AlecTools_snapFrozenWas != undefined do snapMode.toFrozen = AlecTools_snapFrozenWas
+	AlecTools_snapFrozenWas = undefined
 )
 
 -- in a tool's handler: the snap that caught the mouse, undefined for none. A tool's viewPoint and worldPoint are moved onto the snap,

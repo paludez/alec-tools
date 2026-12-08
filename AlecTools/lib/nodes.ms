@@ -96,6 +96,22 @@ fn AlecTools_hasAncestorIn node nodes =
 -- the nodes that move on their own: a node with an ancestor in nodes follows it
 fn AlecTools_topLevel nodes = for n in nodes where not (AlecTools_hasAncestorIn n nodes) collect n
 
+-- a node and everything linked under it
+fn AlecTools_withDescendants n =
+(
+	local all = #(n)
+	for c in n.children do join all (AlecTools_withDescendants c)
+	all
+)
+
+-- the valid nodes with everything linked under them
+fn AlecTools_familyOf nodes =
+(
+	local all = #()
+	for n in nodes where isValidNode n do join all (AlecTools_withDescendants n)
+	all
+)
+
 -- the selected nodes a tool may move: no USD prims (no pos or scale to set), no node that follows a selected ancestor
 fn AlecTools_movableSelection = AlecTools_topLevel (for o in selection where not (AlecTools_isUsdPrim o) collect o)
 

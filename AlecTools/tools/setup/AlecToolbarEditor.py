@@ -73,10 +73,17 @@ class Editor(AlecTools_caddy.Caddy):
         self.macros.itemDoubleClicked.connect(lambda item: self.add())
         for name in sorted(self.info, key=lambda n: self.info[n][0].lower()):
             self.macros.addItem(self.item(name))
+        # the left part and the right end of the toolbar; a row drags between them. Add, Remove, Separator, Up and Down
+        # work on the one clicked last
         self.toolbar = QtWidgets.QListWidget()
-        self.toolbar.setDragDropMode(QtWidgets.QAbstractItemView.InternalMove)
-        self.toolbar.itemDoubleClicked.connect(lambda item: self.remove())
-        for lst in (self.macros, self.toolbar):
+        self.right = QtWidgets.QListWidget()
+        self.active = self.toolbar
+        for lst in (self.toolbar, self.right):
+            lst.setDragDropMode(QtWidgets.QAbstractItemView.DragDrop)
+            lst.setDefaultDropAction(QtCore.Qt.MoveAction)
+            lst.itemPressed.connect(lambda item, l=lst: setattr(self, "active", l))
+            lst.itemDoubleClicked.connect(lambda item: self.remove())
+        for lst in (self.macros, self.toolbar, self.right):
             lst.setMinimumSize(230, 300)
 
         middle = QtWidgets.QVBoxLayout()
@@ -90,6 +97,7 @@ class Editor(AlecTools_caddy.Caddy):
         lists.addLayout(self.titled("Macros (double click adds)", self.macros))
         lists.addLayout(middle)
         lists.addLayout(self.titled("Toolbar (drag to reorder, double click removes)", self.toolbar))
+        lists.addLayout(self.titled("Right end (drag rows between the two)", self.right))
         self.body.insertLayout(0, lists)
 
         # the looks show on the toolbar as they change, like Apply; OK keeps them, Cancel puts the saved ones back
@@ -169,10 +177,11 @@ class Editor(AlecTools_caddy.Caddy):
         return it
 
     def fill(self, config):
-        self.toolbar.clear()
-        for name in config["buttons"]:
-            if name == AlecToolbar.SEPARATOR or name in self.info:
-                self.toolbar.addItem(self.item(name))
+        for lst, key in ((self.toolbar, "buttons"), (self.right, "right")):
+            lst.clear()
+            for name in config[key]:
+                if name == AlecToolbar.SEPARATOR or name in self.info:
+                    lst.addItem(self.item(name))
         self.mark_size.show_value(config["markSize"])
         self.mark_color.set_color(config["markColor"])
         self.sep_color.set_color(config["separatorColor"])
@@ -190,6 +199,7 @@ class Editor(AlecTools_caddy.Caddy):
     def config(self):
         return {
             "buttons": [self.toolbar.item(i).data(QtCore.Qt.UserRole) for i in range(self.toolbar.count())],
+            "right": [self.right.item(i).data(QtCore.Qt.UserRole) for i in range(self.right.count())],
             "markSize": int(self.mark_size.value),
             "markColor": self.mark_color.color,
             "separatorColor": self.sep_color.color,
@@ -220,9 +230,10 @@ class Editor(AlecTools_caddy.Caddy):
 
     # a new row goes after the selected one, or at the end
     def insert(self, name):
-        row = self.toolbar.currentRow() + 1 if self.toolbar.currentRow() >= 0 else self.toolbar.count()
-        self.toolbar.insertItem(row, self.item(name))
-        self.toolbar.setCurrentRow(row)
+        lst = self.active
+        row = lst.currentRow() + 1 if lst.currentRow() >= 0 else lst.count()
+        lst.insertItem(row, self.item(name))
+        lst.setCurrentRow(row)
 
     def add(self):
         it = self.macros.currentItem()
@@ -233,15 +244,16 @@ class Editor(AlecTools_caddy.Caddy):
         self.insert(AlecToolbar.SEPARATOR)
 
     def remove(self):
-        row = self.toolbar.currentRow()
+        row = self.active.currentRow()
         if row >= 0:
-            self.toolbar.takeItem(row)
+            self.active.takeItem(row)
 
     def move_item(self, step):
-        row = self.toolbar.currentRow()
-        if 0 <= row + step < self.toolbar.count() and row >= 0:
-            self.toolbar.insertItem(row + step, self.toolbar.takeItem(row))
-            self.toolbar.setCurrentRow(row + step)
+        lst = self.active
+        row = lst.currentRow()
+        if 0 <= row + step < lst.count() and row >= 0:
+            lst.insertItem(row + step, lst.takeItem(row))
+            lst.setCurrentRow(row + step)
 
     def apply(self):
         AlecToolbar.create(self.config())

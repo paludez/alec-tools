@@ -26,26 +26,29 @@ CATEGORY = "Alec Tools"
 OBJECT_NAME = "AlecToolsToolbar"
 SECTION = "Toolbar"
 SEPARATOR = "|"
+SPACER = "<>"  # the stretch before the "right" buttons, never saved
 
 DEFAULTS = {
     # macro names in order, SEPARATOR = a separator
     "buttons": [
-        "ConvertersMenu",
-        SEPARATOR, SEPARATOR,
-        "ReloadAlecTools", "EditToolbar", "IconBrowser", "MaxSettings",
-        SEPARATOR,
-        "MidBetween", "Distribute", "BBox", "CreateBox", "CreateCylinder", "CreatePolyline", "AlignFaces",
-        SEPARATOR,
-        "SME_GetFromSelection", "MatchMaterial",
-        SEPARATOR,
-        "MeasureClearance", "MeasureGap", "MeasureAngle", "MeasureBBox", "Measure",
-        SEPARATOR,
-        "DimensionLinear", "DimensionBaseline", "DimensionAngle", "DimensionRadius", "DimensionSettings",
+        "ConvertersMenu", "SettingsMenu", "ReloadAlecTools",
         SEPARATOR,
         "UsePivotPointCenter", "UseSelectionCenter", "UseTransformCoordinateCenter",
         SEPARATOR,
-        "Scale", "Size",
+        "MoveBar", "RotateBar", "ScaleBar", "Distribute", "AlignFaces",
+        SEPARATOR,
+        "CreatePolyline", "CreateBox", "CreateCylinder", "BBox",
+        SEPARATOR,
+        "Measure", "MeasureGap", "MeasureClearance", "MeasureAngle", "MeasureBBox",
+        SEPARATOR,
+        "DimensionLinear", "DimensionBaseline", "DimensionAngle", "DimensionRadius",
+        SEPARATOR,
+        "CreatePopup", "SME_GetFromSelection", "MatchMaterial", "SelectSameMaterial", "SmeWire",
+        SEPARATOR,
+        "MoveToLayer",
     ],
+    # the buttons at the right end of the toolbar, in order, after a stretch (their own column in the editor)
+    "right": ["Size"],
     "markSize": 8,
     "markColor": "#ff007f",
     "separatorColor": "#242424",
@@ -77,12 +80,18 @@ WITH_OPTIONS = {"UniversalConverter", "MapConverter", "LightConverter"}
 
 # entries that are one button opening a drop-down list of macros; an item that opens its caddy on a right click opens it here too
 MENUS = {
-    # an item that is a dict is a submenu; one with no items yet is shown disabled
+    # an item that is a dict is a submenu, one with no items yet is shown disabled; with "section" its items are listed in place
+    # under its title
     "ConvertersMenu": {"title": "Converters", "icon": "CreateTransitionFromTo_32.png", "items": [
         {"title": "Materials", "items": ["UniversalConverter"]},
         {"title": "Maps", "items": ["MapConverter"]},
         {"title": "Lights", "items": ["LightConverter"]},
         {"title": "USD", "items": ["UsdMaterialX"]},
+    ]},
+    "SettingsMenu": {"title": "Settings", "icon": "Configuration_24.png", "items": [
+        {"title": "Alec Tools", "section": True, "items": ["EditToolbar", "OverlaySettings", "IconBrowser"]},
+        {"title": "Tools", "section": True, "items": ["DimensionSettings"]},
+        {"title": "Max", "section": True, "items": ["MaxSettings"]},
     ]},
 }
 
@@ -105,7 +114,7 @@ def config_file():
 
 
 def default_names():
-    return [name for name in DEFAULTS["buttons"] if name != SEPARATOR]
+    return [name for name in DEFAULTS["buttons"] + DEFAULTS["right"] if name != SEPARATOR]
 
 
 def menu_macros(items):
@@ -115,8 +124,8 @@ def menu_macros(items):
     return names
 
 
-# a saved toolbar keeps its buttons, but a default added since it was saved ("known" lists the defaults it has seen) comes after a
-# separator at the end, and one that is no default any more goes, so an update changes a toolbar the user already edited too
+# a saved toolbar keeps its buttons, but a default added since it was saved ("known" lists the defaults it has seen) comes at the
+# end, with the separators it has in the defaults, and one that is no default any more goes, so an update changes a toolbar the user already edited too
 def load_config():
     config = json.loads(json.dumps(DEFAULTS))
     if os.path.isfile(config_file()):
@@ -132,10 +141,31 @@ def load_config():
             config["buttons"] = [n for n in config["buttons"] if n not in menu_macros(MENUS[menu]["items"])]
         if menus:
             config["buttons"] = menus + [SEPARATOR] + config["buttons"]
-        rest = [n for n in new if n not in MENUS]
-        if rest:
-            config["buttons"] += [SEPARATOR] + rest
+        config["buttons"] += with_separators([n for n in new if n not in MENUS])
+    # a button at the right end is not on the left too (a toolbar saved before "right" had them there)
+    config["buttons"] = single_separators([n for n in config["buttons"] if n not in config["right"]])
     return config
+
+
+def single_separators(names):
+    out = []
+    for name in names:
+        if not (name == SEPARATOR and out and out[-1] == SEPARATOR):
+            out.append(name)
+    return out
+
+
+# names in the defaults' order, a separator before each one that has one in front of it there (and before the first)
+def with_separators(names):
+    out = []
+    gap = True
+    for name in DEFAULTS["buttons"]:
+        if name == SEPARATOR:
+            gap = True
+        elif name in names:
+            out += [SEPARATOR, name] if gap else [name]
+            gap = False
+    return out
 
 
 def save_config(config):
@@ -203,6 +233,10 @@ def resource_icon(file_name):
 
 def fill_menu(bar, menu, items, info):
     for item in items:
+        if isinstance(item, dict) and item.get("section"):
+            add_section(menu, item["title"])
+            fill_menu(bar, menu, item["items"], info)
+            continue
         if isinstance(item, dict):
             sub = QtWidgets.QMenu(item["title"], menu)
             menu.addMenu(sub)
@@ -212,6 +246,13 @@ def fill_menu(bar, menu, items, info):
         text, icon = info.get(item, (item, None))
         action = menu.addAction(QtGui.QIcon(icon) if icon else QtGui.QIcon(), text)
         action.triggered.connect(lambda checked=False, n=item: run_with_options(n) if n in WITH_OPTIONS else run(bar, n))
+
+
+# a title over the items that follow, a line before it when items come above
+def add_section(menu, title):
+    if menu.actions():
+        menu.addSeparator()
+    menu.addAction(title).setEnabled(False)
 
 
 def add_menu(bar, name, info):
@@ -304,35 +345,107 @@ def refresh_all():
 
 
 
-# Max's theme draws toolbar separators almost invisible
+# Max's theme draws toolbar separators almost invisible; buttons and separators leave room for the group titles under them
 def separator_style(config):
-    return "QToolBar::separator {{ background: {}; width: {w}px; height: {w}px; margin: 4px {m}px; }}".format(
-        config["separatorColor"], w=config["separatorWidth"], m=config["separatorMargin"])
+    return ("QToolBar::separator {{ background: {}; width: {w}px; height: {w}px; margin: 4px {m}px {bottom}px {m}px; }}"
+            " QToolBar > QToolButton {{ margin-bottom: {t}px; }}").format(
+        config["separatorColor"], w=config["separatorWidth"], m=config["separatorMargin"], bottom=4 + TITLE_HEIGHT, t=TITLE_HEIGHT)
+
+
+# group titles: the toolbar's actions split at the separators, each group named by the "Group" most of its buttons' "Group - Name" have
+TITLE_HEIGHT = 12  # pixels under the buttons (the toolbar's layout ignores a bottom margin: the buttons, fields and separators get it)
+
+
+def group_title(actions):
+    names = []
+    for action in actions:
+        name = action.data()
+        text = AlecToolbarFields.FIELDS[name]["title"] if name in AlecToolbarFields.FIELDS else action.text()
+        names.append(text.split(" - ")[0])
+    return max(names, key=names.count)
+
+
+def groups(bar):
+    found = [[]]
+    for action in bar.actions():
+        if action.isSeparator():
+            found.append([])
+        elif action.data() and bar.widgetForAction(action).isVisible():  # not the spacer, which has no name
+            found[-1].append(action)
+    return [g for g in found if g]
+
+
+# paints the titles in the room under the buttons; covers the toolbar, lets the mouse through and follows its size
+class GroupTitles(QtWidgets.QWidget):
+    def __init__(self, bar):
+        super().__init__(bar)
+        self.setAttribute(QtCore.Qt.WA_TransparentForMouseEvents)
+        bar.installEventFilter(self)
+
+    def eventFilter(self, obj, event):
+        if event.type() in (QtCore.QEvent.Resize, QtCore.QEvent.LayoutRequest, QtCore.QEvent.Show):
+            self.resize(obj.size())
+            self.raise_()
+            self.update()
+        return False
+
+    def paintEvent(self, event):
+        bar = self.parent()
+        if bar.orientation() != QtCore.Qt.Horizontal:
+            return
+        p = QtGui.QPainter(self)
+        font = p.font()
+        font.setPixelSize(TITLE_HEIGHT - 2)
+        p.setFont(font)
+        p.setPen(QtGui.QColor("#9a9a9a"))
+        for actions in groups(bar):
+            first = bar.widgetForAction(actions[0]).geometry()
+            last = bar.widgetForAction(actions[-1]).geometry()
+            text = group_title(actions)
+            width = max(last.right() - first.left(), p.fontMetrics().horizontalAdvance(text))  # a one-button group's title may run wider
+            center = (first.left() + last.right()) // 2
+            p.drawText(QtCore.QRect(center - width // 2, self.height() - TITLE_HEIGHT - 1, width, TITLE_HEIGHT), QtCore.Qt.AlignCenter, text)
+
+
+# the left buttons, then the "right" ones after a stretch and a separator
+def ordered(config):
+    right = config["right"]
+    if not right:
+        return config["buttons"]
+    return config["buttons"] + [SPACER] + ([] if right[0] == SEPARATOR else [SEPARATOR]) + right
 
 
 def build(window, config):
     bar = QtWidgets.QToolBar("Alec Tools", window)
     bar.setObjectName(OBJECT_NAME)
-    bar.setIconSize(QtCore.QSize(24, 24))
+    size = window.style().pixelMetric(QtWidgets.QStyle.PM_ToolBarIconSize)  # the size Max's own toolbars use
+    bar.setIconSize(QtCore.QSize(size, size))
     bar.setToolButtonStyle(QtCore.Qt.ToolButtonFollowStyle)
     bar.setStyleSheet(separator_style(config))
     info = macro_info()
-    if any(name in AlecToolbarFields.FIELDS for name in config["buttons"]):
+    if any(name in AlecToolbarFields.FIELDS for name in ordered(config)):
         rt.fileIn(rt.AlecTools_path("tools/transform/transformFields.ms"))
-    for name in config["buttons"]:
-        if name == SEPARATOR:
+    for name in ordered(config):
+        if name == SPACER:
+            spacer = QtWidgets.QWidget()
+            spacer.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Preferred)
+            bar.addWidget(spacer)
+        elif name == SEPARATOR:
             bar.addSeparator()
         elif name in AlecToolbarFields.FIELDS:
-            bar.addWidget(AlecToolbarFields.TransformFields(name, config)).setData(name)
+            fields = AlecToolbarFields.TransformFields(name, config)
+            fields.setContentsMargins(0, 0, 0, TITLE_HEIGHT)
+            bar.addWidget(fields).setData(name)
         elif name in MENUS:
             add_menu(bar, name, info)
         elif name in info:
             add_button(bar, name, info)
     # a macro without an icon shows its text
     for action in bar.actions():
-        if action.icon().isNull() and not action.isSeparator() and action.data() not in AlecToolbarFields.FIELDS:
+        if action.icon().isNull() and action.data() and action.data() not in AlecToolbarFields.FIELDS:
             bar.widgetForAction(action).setToolButtonStyle(QtCore.Qt.ToolButtonTextOnly)
     add_option_marks(bar, config)
+    GroupTitles(bar)
     # on the toolbar's own widgets only: a filter on the whole application runs Python for every event in Max
     clicks = ToolbarClicks(bar)
     for widget in [bar] + bar.findChildren(QtWidgets.QWidget):
@@ -344,7 +457,9 @@ def build(window, config):
 def create(config=None):
     window = GetQMaxMainWindow()
     old = window.findChild(QtWidgets.QToolBar, OBJECT_NAME)
-    area = window.toolBarArea(old) if old else saved_area()
+    area = window.toolBarArea(old) if old else QtCore.Qt.NoToolBarArea
+    if area == QtCore.Qt.NoToolBarArea:  # none yet, or one a failed build left undocked
+        area = saved_area()
     if old:
         window.removeToolBar(old)
         old.setParent(None)

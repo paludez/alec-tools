@@ -18,12 +18,8 @@ global AlecAlignFaces_cursor = undefined
 global AlecAlignFaces_previewOn = true
 global AlecAlignFaces_committed = false
 global AlecAlignFaces_overlay = undefined
--- the moved nodes with all their descendants, and #(isFrozen, showFrozenInGray) of each at the start
+-- the moved nodes with all their descendants, kept out of the snaps while the preview is on (AlecAlignFaces_shield)
 global AlecAlignFaces_family = #()
-global AlecAlignFaces_familyState = #()
--- true while the family is kept out of the snaps (AlecAlignFaces_shield), and Max's Snap to Frozen Objects as the user had it
-global AlecAlignFaces_shielded = false
-global AlecAlignFaces_snapToFrozen = false
 
 -- an axis point closer than this to its base point gives no axis
 global AlecAlignFaces_minLength = 0.001
@@ -72,33 +68,8 @@ fn AlecAlignFaces_current =
 	else matrix3 1
 )
 
--- a node and everything linked under it
-fn AlecAlignFaces_withDescendants n =
-(
-	local all = #(n)
-	for c in n.children do join all (AlecAlignFaces_withDescendants c)
-	all
-)
-
--- keeps the snaps off what moves (state true) or gives it back to them. While the selection follows the mouse its own points sit under
--- the cursor, so the snap would catch them, hold the selection there and let it go in steps. Frozen nodes are not snapped to (with
--- Max's Snap to Frozen Objects off), stay selected and can still be moved by a script; they are not drawn gray meanwhile.
-fn AlecAlignFaces_shield state =
-(
-	if state != AlecAlignFaces_shielded do undo off
-	(
-		if state do AlecAlignFaces_snapToFrozen = snapMode.toFrozen
-		snapMode.toFrozen = if state then false else AlecAlignFaces_snapToFrozen
-		for i = 1 to AlecAlignFaces_family.count where isValidNode AlecAlignFaces_family[i] do
-		(
-			local n = AlecAlignFaces_family[i]
-			local was = AlecAlignFaces_familyState[i]
-			n.showFrozenInGray = if state then false else was[2]
-			n.isFrozen = if state then true else was[1]
-		)
-		AlecAlignFaces_shielded = state
-	)
-)
+-- keeps the snaps off what moves (state true) or gives it back to them (lib AlecTools_keepFromSnaps)
+fn AlecAlignFaces_shield state = if state then AlecTools_keepFromSnaps AlecAlignFaces_family else AlecTools_releaseSnaps()
 
 fn AlecAlignFaces_restore = AlecTools_restoreTransforms AlecAlignFaces_nodes AlecAlignFaces_start
 
@@ -247,10 +218,7 @@ fn AlecAlignFaces_begin =
 (
 	AlecAlignFaces_nodes = AlecTools_movableSelection()
 	AlecAlignFaces_start = for o in AlecAlignFaces_nodes collect o.transform
-	AlecAlignFaces_family = #()
-	for o in AlecAlignFaces_nodes do join AlecAlignFaces_family (AlecAlignFaces_withDescendants o)
-	AlecAlignFaces_familyState = for o in AlecAlignFaces_family collect #(o.isFrozen, o.showFrozenInGray)
-	AlecAlignFaces_shielded = false
+	AlecAlignFaces_family = AlecTools_familyOf AlecAlignFaces_nodes
 	AlecAlignFaces_nodes.count > 0
 )
 

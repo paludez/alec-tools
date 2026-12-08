@@ -463,6 +463,9 @@ SWITCH_MACROS = {"Move": "Grab", "Rotate": "Rotate", "Scale": "Scale", "Transfor
 # tool closes it, another one starts that tool instead (lib/shapes.ms, AlecTools_createRun)
 CREATE_MACROS = {"CreateRectangle": "CreateRectangle", "CreateBox": "CreateBox", "CreateCylinder": "CreateCylinder",
                  "CreateSphere": "CreateSphere"}
+# the macros of a tool with modes, by its caddy's section (macro name: macro name): on its caddy each one's shortcut runs that macro,
+# which switches the mode or, in its own mode, closes the caddy (lib/common.ms AlecTools_toggleModeTool)
+MODE_MACROS = {"Transform Bar": {"MoveBar": "MoveBar", "RotateBar": "RotateBar", "ScaleBar": "ScaleBar"}}
 # section: (keys, modifiers) of the shortcut its macro was last run with, learned by note_shortcut
 SHORTCUTS = {}
 # the action table of the macroScripts in Max's hotkey file: an action's Id there is "647394-<macro>`<category>"
@@ -525,6 +528,8 @@ def file_shortcuts():
 # in order: an Assign_Hotkey gives a Shortcut to an action Id, an Unassign_Hotkey takes it away again
 def shortcuts_in(path):
     macros = {**SWITCH_MACROS, **CREATE_MACROS}
+    for group in MODE_MACROS.values():
+        macros.update(group)
     ids = {"{}-{}`alec tools".format(MACRO_TABLE, macro.lower()): section for section, macro in macros.items()}
     try:
         items = list(ElementTree.parse(path).getroot())
@@ -567,8 +572,9 @@ def accept_group():
 
 # Max turns its shortcuts off while a text box has the focus, so the macro cannot close a caddy that is being typed in. The keys down when
 # the caddy opens are the macro's shortcut: the same keys pressed again on the caddy cancel it. Opened by a button, there are none.
-# A caddy of SWITCH_MACROS or CREATE_MACROS also knows its own and its group's shortcuts from the hotkey file (known_shortcuts): its own
-# cancels it, another one of the group runs that macro (a caddy of SWITCH_MACROS is accepted first). Any other key,
+# A caddy of SWITCH_MACROS, CREATE_MACROS or MODE_MACROS also knows its own and its group's shortcuts from the hotkey file
+# (known_shortcuts): its own cancels it, another one of the group runs that macro (a caddy of SWITCH_MACROS is accepted first; on a
+# caddy of MODE_MACROS every mode's shortcut, the one it opened with too, runs its macro). Any other key,
 # and a plain key of the caddy's OWN_KEYS, is typed as usual
 class ToggleKey(QtCore.QObject):
     def __init__(self, caddy):
@@ -577,7 +583,7 @@ class ToggleKey(QtCore.QObject):
         self.own = [pressed_shortcut()]
         # macro: its shortcuts
         self.others = {}
-        group = next((g for g in (SWITCH_MACROS, CREATE_MACROS) if caddy.section in g), {})
+        group = next((g for g in (SWITCH_MACROS, CREATE_MACROS) if caddy.section in g), MODE_MACROS.get(caddy.section, {}))
         if group:
             for section, shortcuts in known_shortcuts().items():
                 if section == caddy.section:
@@ -596,15 +602,15 @@ class ToggleKey(QtCore.QObject):
     def eventFilter(self, watched, event):
         if event.type() != QtCore.QEvent.KeyPress or event.isAutoRepeat() or self.own_key(event):
             return False
+        macro = next((m for m, shortcuts in self.others.items() if self.pressed(event, shortcuts)), None)
+        if macro is not None:
+            accept_group()
+            rt.macros.run("Alec Tools", macro)
+            return True
         if self.pressed(event, self.own):
             self.caddy.cancel()
             return True
-        macro = next((m for m, shortcuts in self.others.items() if self.pressed(event, shortcuts)), None)
-        if macro is None:
-            return False
-        accept_group()
-        rt.macros.run("Alec Tools", macro)
-        return True
+        return False
 
 
 # Max shortcuts that work on a caddy too: key: its Main UI action (Snaps Toggle, Wireframe / Shaded, Edged Faces)

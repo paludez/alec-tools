@@ -1,4 +1,4 @@
--- BBox, Distribute, Mid Between and Measure Angle share one caddy pattern: it opens at once, hint when nothing is selected,
+-- BBox, Distribute and Measure Angle share one caddy pattern: it opens at once, hint when nothing is selected,
 -- Reset / OK / Cancel buttons, the help icon, Enter = OK, right click = Cancel. Esc = Cancel on every caddy, the popups at the mouse,
 -- Max Settings and the toolbar editor too. A left click in a viewport and a running measurement need the user's mouse and are not covered here.
 
@@ -108,13 +108,11 @@ fn CP_commonTest tl section =
 
 fileIn (AlecTools_path "tools/create/bbox.ms")
 fileIn (AlecTools_path "tools/transform/distribute.ms")
-fileIn (AlecTools_path "tools/transform/midBetween.ms")
 fileIn (AlecTools_path "tools/measure/measureAngle.ms")
 fileIn (AlecTools_path "tools/measure/measureAngleDialog.ms")
 
 CP_hintTest "BBox" "AlecBBox_run()"
 CP_hintTest "Distribute" "AlecDistribute_run()"
-CP_hintTest "MidBetween" "AlecMidBetween_run()"
 
 CP_boxes = for i = 1 to 3 collect Box name:("CP_box" + i as string) pos:[i * 40, 0, 0]
 
@@ -150,18 +148,6 @@ CP_py "cp_enter()"
 T_check "Distribute Enter closes" (AlecTools_caddyOpen == "")
 T_check "Distribute Enter distributes" (abs (CP_boxes[2].pos.x - 120) < 0.01)
 
--- Mid Between: the caddy only (the pick loop needs the mouse)
-select CP_boxes
-AlecMidBetween_active = AlecMidBetween_newSession (AlecMidBetween_Settings())
-python.ExecuteFile (AlecTools_path "tools/transform/midBetweenCaddy.py")
-CP_commonTest "MidBetween" "MidBetween"
-CP_py "cp_right_click()"
-T_check "MidBetween right click closes" (AlecTools_caddyOpen == "" and AlecMidBetween_active == undefined)
-AlecMidBetween_active = AlecMidBetween_newSession (AlecMidBetween_Settings())
-python.ExecuteFile (AlecTools_path "tools/transform/midBetweenCaddy.py")
-CP_py "cp_enter()"
-T_check "MidBetween Enter closes" (AlecTools_caddyOpen == "" and AlecMidBetween_active == undefined)
-
 -- Measure Angle: the caddy only (the measurement needs the mouse)
 python.ExecuteFile (AlecTools_path "tools/measure/measureAngleCaddy.py")
 CP_commonTest "MeasureAngle" "MeasureAngle"
@@ -193,13 +179,6 @@ AlecDistribute_open()
 CP_escTest "Distribute" "Distribute" true
 T_check "Distribute Esc puts the objects back" (CP_boxes[3].pos.x == 300 and abs (CP_boxes[2].pos.x - 120) < 0.01)
 CP_boxes[3].pos = [200, 0, 0]
-
-AlecMidBetween_active = AlecMidBetween_newSession (AlecMidBetween_Settings())
-T_check "MidBetween pick ended with Esc cancels (pickPoint)" ((AlecMidBetween_outcome AlecMidBetween_active #escape) == #cancel)
-T_check "MidBetween pick ended with Esc cancels (pickObject)" ((AlecMidBetween_outcome AlecMidBetween_active undefined) == #cancel)
-python.ExecuteFile (AlecTools_path "tools/transform/midBetweenCaddy.py")
-CP_escTest "MidBetween" "MidBetween" false
-T_check "MidBetween Esc ends the session" (AlecMidBetween_active == undefined)
 
 python.ExecuteFile (AlecTools_path "tools/measure/measureAngleCaddy.py")
 CP_escTest "MeasureAngle" "MeasureAngle" true

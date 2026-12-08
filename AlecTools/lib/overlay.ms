@@ -6,8 +6,9 @@
 -- boxes = #(bottom 4 corners, top 4 corners), lines = #(p1, p2) (in lineColor) or #(p1, p2, color), labels = #(point, text), #(point, text, pixel shift) or #(point, text, pixel shift, color),
 -- points = world points (in pointColor) or #(point, color), drawn as markers that keep their size on screen, on top of the geometry (a pivot sits inside its object),
 -- outline = #(p1, p2) world segments of the face under the mouse (a face pick), drawn on top in outlineColor,
+-- frames = matrix3s drawn as colored axes at their origin (AlecTools_drawFrame), on top of everything but the labels,
 -- snap = the world point where a snap caught the mouse (AlecTools_snapPoint), drawn by AlecTools_drawSnapMark (lib/objectSnap.ms), or undefined
-struct AlecTools_Overlay (boxes = #(), lines = #(), labels = #(), points = #(), outline = #(), snap = undefined, outlineColor = color 255 200 40, boxColor = green, lineColor = yellow, textColor = yellow, pointColor = yellow, pointMarker = #bigBox)
+struct AlecTools_Overlay (boxes = #(), lines = #(), labels = #(), points = #(), outline = #(), frames = #(), snap = undefined, outlineColor = color 255 200 40, boxColor = green, lineColor = yellow, textColor = yellow, pointColor = yellow, pointMarker = #bigBox)
 
 -- the drawing style of the tools that build or edit a shape (the create tools)
 global AlecTools_axisColors = #(color 224 80 80, color 96 192 96, color 80 128 224)  -- X, Y, Z
@@ -156,12 +157,19 @@ fn AlecTools_addDistanceLabel ov p1 p2 = append ov.labels #((p1 + p2) / 2, units
 -- the point a pick found (a middle, an intersection)
 fn AlecTools_addFoundPoint ov p = append ov.points #(p, white)
 
--- text at a world point, moved by shift pixels, with a black outline (drawn shifted 1 pixel around it), so it reads on any background
+global AlecTools_labelOutline = 4  -- padding of the black box behind overlay text, in pixels
+
+-- text at a world point, moved by shift pixels, on a solid black box AlecTools_labelOutline pixels larger on each side, so it
+-- reads on any background (shifted black copies of the text let the background show through: its edges are half transparent).
+-- While drawing, gw.getTextExtent gives the size of the ink alone, so the height comes from "|Agy" (tallest and lowest letters,
+-- one height for every label); their ink starts 2 px above the point. gw.hRect fills one pixel less than its box's width and height
 fn AlecTools_drawLabel p text col shift =
 (
 	local s = (gw.hTransPoint p) + shift
-	for d in #([-1, 0, 0], [1, 0, 0], [0, -1, 0], [0, 1, 0], [-1, -1, 0], [1, 1, 0], [-1, 1, 0], [1, -1, 0]) do
-		gw.hText (s + d) text color:black
+	local w = AlecTools_labelOutline
+	local wide = (gw.getTextExtent text).x
+	local high = (gw.getTextExtent "|Agy").y
+	gw.hRect (box2 (s.x - w) (s.y - 2 - w) (wide + 2 * w + 1) (high + 2 * w + 1)) black
 	gw.hText s text color:col
 )
 
@@ -214,6 +222,7 @@ fn AlecTools_drawOverlay ov =
 	gw.setColor #line ov.outlineColor
 	for l in ov.outline do gw.hPolyline #(gw.hTransPoint l[1], gw.hTransPoint l[2]) false
 	if ov.snap != undefined do AlecTools_drawSnapMark ov.snap
+	for m in ov.frames do AlecTools_drawFrame m
 	for t in ov.labels do AlecTools_drawLabel t[1] t[2] (if t.count > 3 then t[4] else ov.textColor) (if t.count > 2 then t[3] else [0, 0, 0])
 	gw.enlargeUpdateRect #whole
 	gw.updateScreen()

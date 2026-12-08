@@ -12,9 +12,8 @@ LADDER_TIP = "middle drag: ladder (on the name: X, Y, Z together)"
 # Max's own Move and Rotate icons, after the W / L of a row
 MOVE_ICON = ":/Icons/MainUI/Move_24.png"
 ROTATE_ICON = ":/Icons/Common/RotateCW_24.png"
-# Scale and Size
+# Scale (Size has no name or icon: the toolbar's group title under it says it)
 SCALE_ICON = ":/Icons/MainUI/UniformScale_24.png"
-SIZE_ICON = ":/Icons/MainUI/InheritContainer_24.png"
 LABEL_ICON_SIZE = 18
 # what a field shows where the selected objects differ
 VARIES = "—"
@@ -40,7 +39,7 @@ FIELDS = {
         "tip": "Scale of each selected object in percent (100 = unscaled), along its own axes (" + VARIES + " where they differ).\n"
                "Type a value or + - * / and Enter, " + LADDER_TIP + ", right click: 100"},
     "Size": {
-        "label": "Size", "icon": SIZE_ICON, "title": "Size", "reset": None, "unit": "length",
+        "label": "", "title": "Size", "reset": None, "unit": "length",
         "get": "AlecTransformFields_size", "set": "AlecTransformFields_setSize", "reset_like": "Scale",
         "tip": "Size of each selected object along its own axes, in scene units (" + VARIES + " where they differ).\n"
                "Typing or dragging scales the object. Type a value or + - * / and Enter, " + LADDER_TIP + ", right click: scale 100%"},
@@ -141,9 +140,10 @@ class FieldsLabel(FieldMouse, QtWidgets.QWidget):
         layout = QtWidgets.QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(2)
-        name = QtWidgets.QLabel(spec["label"] if text is None else text)
-        layout.addWidget(name)
-        pixmap = label_icon(spec["icon"], tint) if text is None else None
+        name = spec["label"] if text is None else text
+        if name:
+            layout.addWidget(QtWidgets.QLabel(name))
+        pixmap = label_icon(spec["icon"], tint) if text is None and "icon" in spec else None
         if pixmap is not None:
             icon = QtWidgets.QLabel()
             icon.setPixmap(pixmap)
@@ -187,7 +187,9 @@ class TransformFields(QtWidgets.QWidget):
         self.boxes = []
         for axis, text in enumerate("XYZ", 1):
             if caption is None:
-                layout.addWidget(QtWidgets.QLabel(" " + text))
+                letter = QtWidgets.QLabel(" " + text)
+                letter.setStyleSheet("font-weight: bold; color: {};".format(AlecTools_caddy.AXIS_COLORS[text.lower()]))
+                layout.addWidget(letter)
             box = Field(self, axis)
             box.setObjectName("field" + text)
             layout.addWidget(box)

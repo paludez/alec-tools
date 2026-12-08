@@ -1,9 +1,10 @@
 # Caddy tools
 
 - A tool with options and a preview has a caddy (see `bbox.ms` + `bboxCaddy.py`, `distribute.ms` + `distributeCaddy.py`). The `.ms` holds the logic and small functions the caddy calls; the `.py` only builds the caddy.
+- A `.py` imported by name (`lib/AlecTools_*.py`, a shared module in `tools/`) is reloaded by Reload only when it is in the list at the top of `lib/common.ms`: a new one goes there, else its changes need a Max restart. A tool's own caddy `.py` (run with `AlecTools_runPython`) needs nothing.
 - Settings struct kept with `lib/settings.ms`, plus a session struct. Preview with `undo off`, OK redoes it in one `undo "Name" on`, Cancel/close restores.
 - The tool file calls `AlecTools_closeCaddy()` on load and before a new session.
-- BBox, Distribute, Mid Between and Measure Angle share one behavior:
+- BBox, Distribute and Measure Angle share one behavior:
   - The caddy opens as soon as the tool starts. With nothing selected, `AlecTools_hasSelection()` shows "Select objects first" for 2 s and the tool does not start (Measure Angle needs no selection and skips it).
   - Reset, OK and Cancel buttons and the help icon.
   - Enter = OK (`ENTER_WATCH = True` when the tool keeps the keyboard in a viewport), right click or Esc = Cancel.
