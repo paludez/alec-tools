@@ -372,6 +372,7 @@ fn AlecTransformBar_setMode mode =
 	AlecTransformBar_resetRef (mode == #scale)
 	AlecTools_pt.parseFn = case mode of (#rotate: AlecTransformBar_parseAngle; #scale: AlecTransformBar_parseFactor; default: undefined)
 	AlecTransformBar_restore()
+	AlecTools_refreshToolbar()
 	""
 )
 

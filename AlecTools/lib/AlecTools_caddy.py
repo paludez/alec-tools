@@ -16,6 +16,7 @@ import html
 import json
 import operator
 import os
+import sys
 from xml.etree import ElementTree
 
 import pymxs
@@ -34,7 +35,8 @@ COLORS = {
     "title_band": "#303030", # the band across the top with the title
     "title": "#e6e6e6",
     "muted": "#aaaaaa",
-    "disabled": "#666666",
+    "disabled": "#808080",
+    "chip_off": "#3e3e3e",   # a button that does not apply yet: still a chip, only quieter
     "accent": "#5b8fc7",     # a pressed choice, the selection in a box
     "ok": "#7fd36b",
     "error": "#e06060",
@@ -62,7 +64,12 @@ QLabel#drag:hover {{ color: {value}; }}
 QPushButton {{ background: {chip}; color: {text}; border: none; border-radius: 3px; padding: 2px 7px; outline: none; }}
 QPushButton:hover {{ background: {chip_hover}; }}
 QPushButton:checked {{ background: {accent}; color: {value}; }}
-QPushButton:disabled {{ background: transparent; color: {disabled}; }}
+QPushButton:disabled {{ background: {chip_off}; color: {disabled}; }}
+QCheckBox {{ color: {text}; spacing: 6px; }}
+QCheckBox:disabled {{ color: {disabled}; }}
+QCheckBox::indicator {{ width: 12px; height: 12px; border-radius: 3px; background: {chip}; border: 1px solid {border}; }}
+QCheckBox::indicator:hover {{ background: {chip_hover}; }}
+QCheckBox::indicator:checked {{ background: {accent}; }}
 QPushButton#ok, QPushButton#cancel, QPushButton#reset {{ background: transparent; color: {muted}; font-size: 13px; font-weight: bold;
     min-width: 18px; max-width: 18px; min-height: 18px; max-height: 18px; padding: 0px; }}
 QPushButton#ok {{ color: {ok}; }}
@@ -90,6 +97,7 @@ PICK_TAG_TOP = 30
 OBJECT_NAME = "AlecToolsCaddy"
 # pixels between the chips of a row
 CHIP_GAP = 2
+CHIP_PADDING = 16  # px a chip adds to its text's width (STYLE's 7 px each side, and the border)
 # how long a hint (show_hint) stays in the viewport
 HINT_MS = 2000
 VK_RETURN = 0x0D
@@ -769,6 +777,102 @@ class HelpIcon(QtWidgets.QLabel):
         super().leaveEvent(event)
 
 
+# the one way a shortcut shows on a caddy: key (a letter, or a typed word) bold in color, underlined where text has it (first place,
+# any case), else after the text; the key alone when it is the whole text. Rich text for a QLabel
+def key_text(text, key, color, underline=True):
+    if not key:
+        return text
+    bold = "color: {}; font-weight: bold;".format(color)
+    span = '<span style="{}">{}</span>'
+    if not text or text.lower() == key.lower():
+        return span.format(bold, text or key)
+    i = text.lower().find(key.lower())
+    if i < 0:
+        return "{} {}".format(text, span.format(bold, key))
+    look = bold + (" text-decoration: underline;" if underline else "")
+    return text[:i] + span.format(look, text[i:i + len(key)]) + text[i + len(key):]
+
+
+# a chip with its shortcut shown by key_text; texts: all it may show (the widest sets its size), the first shown; key "" for none.
+# The key is blue, dark on a lit chip
+class KeyChip(QtWidgets.QPushButton):
+    def __init__(self, texts, key, tip, slot, checkable=False):
+        super().__init__()
+        self.key = key
+        self.setToolTip(tip)
+        self.setFocusPolicy(QtCore.Qt.NoFocus)
+        self.setCheckable(checkable)
+        self.clicked.connect(lambda c: slot())
+        self.label = QtWidgets.QLabel("")
+        self.label.setAttribute(QtCore.Qt.WA_TransparentForMouseEvents)
+        self.label.setAlignment(QtCore.Qt.AlignCenter)
+        layout = QtWidgets.QHBoxLayout(self)
+        layout.setContentsMargins(7, 2, 7, 2)
+        layout.addWidget(self.label)
+        size = QtCore.QSize()
+        for text in texts:
+            self.set_text(text)
+            size = size.expandedTo(self.label.sizeHint())
+        self.setMinimumSize(size + QtCore.QSize(14, 4))
+        self.set_text(texts[0])
+        self.toggled.connect(lambda on: self.recolor())
+        self.shown = None
+
+    def set_text(self, text):
+        self.text = text
+        self.recolor()
+
+    def recolor(self):
+        key = "disabled" if not self.isEnabled() else "value" if self.isChecked() else "text"
+        self.label.setStyleSheet("color: {};".format(COLORS[key]))
+        letter = "disabled" if not self.isEnabled() else "dark_text" if self.isChecked() else "accent"
+        self.label.setText(key_text(self.text, self.key, COLORS[letter]))
+
+    # lit and enabled from a tool's state (called often: changes only when the state does)
+    def display(self, on, enabled):
+        if (on, enabled) == self.shown:
+            return
+        self.shown = (on, enabled)
+        set_quietly(self, self.setChecked, on)
+        self.setEnabled(enabled)
+        self.recolor()
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QtCore.QEvent.EnabledChange:
+            self.recolor()
+
+
+# chips in a grid of equal columns, columns per line; a last line that is short stretches its last chip to the end. Gives the layout
+def chip_grid(buttons, columns):
+    grid = QtWidgets.QGridLayout()
+    grid.setSpacing(CHIP_GAP)
+    # the widest text (not Qt's own button width, which is never under about 75 px)
+    width = max([b.minimumWidth() or b.fontMetrics().horizontalAdvance(b.text()) + CHIP_PADDING for b in buttons] + [0])
+    for c in range(columns):
+        grid.setColumnMinimumWidth(c, width)
+        grid.setColumnStretch(c, 1)
+    for i, b in enumerate(buttons):
+        b.setMinimumWidth(width)
+        b.setSizePolicy(QtWidgets.QSizePolicy.Ignored, b.sizePolicy().verticalPolicy())
+        last = i == len(buttons) - 1
+        grid.addWidget(b, i // columns, i % columns, 1, columns - i % columns if last else 1)
+    return grid
+
+
+# the one on / off look: a small box, blue when on, the text beside it
+def switch(text, checked):
+    box = QtWidgets.QCheckBox(text)
+    box.setChecked(checked)
+    box.setFocusPolicy(QtCore.Qt.NoFocus)
+    return box
+
+
+# a box's live value as its grey placeholder; a thin space first, so the text cursor does not sit on the first digit
+def show_live(line, value):
+    line.setPlaceholderText(" {:g}".format(round(value, 3)))
+
+
 class Caddy(QtWidgets.QFrame):
     # True in a subclass: a click anywhere else (a viewport, another window) runs clicked_away()
     CLICK_AWAY = False
@@ -899,40 +1003,34 @@ class Caddy(QtWidgets.QFrame):
     # Gives the QButtonGroup: checkedId() is the choice, on_change() runs after a click
     def add_choice(self, label, items, checked, columns, on_change):
         group = QtWidgets.QButtonGroup(self)
-        grid = QtWidgets.QGridLayout()
-        grid.setSpacing(CHIP_GAP)
-        for i, (text, id) in enumerate(items):
+        buttons = []
+        for text, id in items:
             b = QtWidgets.QPushButton(text)
             b.setCheckable(True)
             b.setChecked(id == checked)
             group.addButton(b, id)
-            grid.addWidget(b, i // columns, i % columns)
+            buttons.append(b)
         group.idClicked.connect(lambda i: on_change())
-        self.add_row(label, grid)
+        self.add_row(label, chip_grid(buttons, columns))
         return group
 
-    # a button that stays pressed (on) or not; on_change() runs after a click
+    # an on / off option (see switch); on_change() runs after a click
     def add_toggle(self, label, text, checked, on_change):
-        b = QtWidgets.QPushButton(text)
-        b.setCheckable(True)
-        b.setChecked(checked)
+        b = switch(text, checked)
         b.clicked.connect(lambda c: on_change())
         self.add_row(label, b)
         return b
 
     # joined buttons that each stay pressed or not (e.g. X Y Z); on_change() runs after a click. Gives the buttons
     def add_toggles(self, label, texts, states, on_change):
-        row = QtWidgets.QHBoxLayout()
-        row.setSpacing(CHIP_GAP)
         buttons = []
         for text, checked in zip(texts, states):
             b = QtWidgets.QPushButton(text)
             b.setCheckable(True)
             b.setChecked(checked)
             b.clicked.connect(lambda c: on_change())
-            row.addWidget(b)
             buttons.append(b)
-        self.add_row(label, row)
+        self.add_row(label, chip_grid(buttons, len(buttons)))
         return buttons
 
     # a button that picks an object in the viewport and a × that clears it. Gives (pick button, clear button); the tool sets their text and enabled state
@@ -950,13 +1048,15 @@ class Caddy(QtWidgets.QFrame):
         self.add_row(label, row)
         return pick, clear
 
-    # a value box with its unit (see ValueField). Gives the box: .value is the value, show_value() sets it without on_change()
+    # a value box with its unit (see ValueField). Gives the box: .value is the value, show_value() sets it without on_change(),
+    # .suffix_label is the unit's label (None without one)
     def add_value(self, label, value, decimals, suffix, on_change, minimum=-1e6, on_reset=None):
         field = ValueField(value, decimals, minimum, on_change, on_reset)
         row = QtWidgets.QHBoxLayout()
         row.addWidget(field, 1)
+        field.suffix_label = QtWidgets.QLabel(suffix.strip()) if suffix else None
         if suffix:
-            row.addWidget(QtWidgets.QLabel(suffix.strip()))
+            row.addWidget(field.suffix_label)
         self.add_row(ValueLabel(label, field), row)
         self.value_fields.append(field)
         return field
@@ -998,6 +1098,7 @@ class Caddy(QtWidgets.QFrame):
 
     def showEvent(self, event):
         rt.AlecTools_caddyOpen = self.section
+        refresh_toolbar()
         self.keys_were_down = {vk: button_down(vk) for vk in (VK_RETURN, VK_ESCAPE)}
         self.key_timer = QtCore.QTimer(self)
         self.key_timer.timeout.connect(self.check_keys)
@@ -1034,6 +1135,7 @@ class Caddy(QtWidgets.QFrame):
     def closeEvent(self, event):
         if rt.AlecTools_caddyOpen == self.section:
             rt.AlecTools_caddyOpen = ""
+            refresh_toolbar()
         # closing drops what was typed and not entered, so the box losing the focus runs nothing after closed()
         for field in self.value_fields:
             field.edited = False
@@ -1230,6 +1332,13 @@ def hide_hint(text):
     for tag in GetQMaxMainWindow().findChildren(QtWidgets.QFrame, PICK_TAG_NAME):
         if tag.findChild(QtWidgets.QLabel).text() == text:
             tag.close()
+
+
+# the toolbar's buttons of open caddies (AlecToolbar.refresh_buttons); AlecToolbar imports this module, so it is looked up, not imported
+def refresh_toolbar():
+    toolbar = sys.modules.get("AlecToolbar")
+    if toolbar is not None:
+        toolbar.refresh_buttons()
 
 
 def pick_tag_shown():

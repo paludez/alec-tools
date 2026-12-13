@@ -1,5 +1,5 @@
-"""Alec Tools toolbar: a dockable QToolBar on the Max main window, one button per macro. The rows of fields on it are in
-AlecToolbarFields.py, the editor in AlecToolbarEditor.py.
+"""Alec Tools toolbar: a dockable QToolBar on the Max main window, one button per macro. Its fields come from the modules in
+FIELD_MODULES, the editor is in AlecToolbarEditor.py.
 tools/setup/toolbar.py creates it (AlecTools_load, at every start and reload); an existing one (found by objectName) is replaced, so a
 reload does not duplicate it. tools/setup/toolbarEditor.py (the Edit Toolbar macro) opens the editor.
 
@@ -19,36 +19,59 @@ from qtmax import GetQMaxMainWindow
 
 import AlecToolbarFields
 import AlecTools_caddy
+import timelineFields
 
-importlib.reload(AlecToolbarFields)
+# the modules of the toolbar's fields, each with: FIELDS ({entry name: {"title": ...}}), SCRIPT (the .ms with their logic, for
+# AlecTools_path), OUTSIDE_TOOLBAR (True: refreshed from the main window, else only from the toolbar), make(name, config) (the
+# entry's widget, margins set), reset_fields(widget) (a right click; True when it reset one) and refresh_fields(parent).
+# A new field module only joins this list (reloaded in order: AlecToolbarFields first, the others import it)
+FIELD_MODULES = [importlib.reload(module) for module in (AlecToolbarFields, timelineFields)]
 
 CATEGORY = "Alec Tools"
 OBJECT_NAME = "AlecToolsToolbar"
 SECTION = "Toolbar"
-SEPARATOR = "|"
-SPACER = "<>"  # the stretch before the "right" buttons, never saved
+SEPARATOR = "|"  # a separator in a toolbar saved before groups had names, turned into a group at load
+GROUP_NAME = "Group"  # the name of a new group
+CRAMPED_TEXT = "not centered: too little room"  # the centered group's title while it cannot be in the middle
+
+
+# a group header: the buttons after it, up to the next one, are its group; on the toolbar it is a separator (none at the start).
+# center: the one group kept in the middle of the toolbar, the other groups packed on both sides of it
+def group(name=GROUP_NAME, color="", center=False):
+    return {"group": name, "color": color, "center": center}
+
+
+def is_group(entry):
+    return isinstance(entry, dict)
+
 
 DEFAULTS = {
-    # macro names in order, SEPARATOR = a separator
+    # group headers and macro names in order
     "buttons": [
+        group("Settings"),
         "ConvertersMenu", "SettingsMenu", "ReloadAlecTools",
-        SEPARATOR,
+        group("Pivot"),
         "UsePivotPointCenter", "UseSelectionCenter", "UseTransformCoordinateCenter",
-        SEPARATOR,
+        group("Transform"),
         "MoveBar", "RotateBar", "ScaleBar", "Distribute", "AlignFaces",
-        SEPARATOR,
+        group("Create"),
         "CreatePolyline", "CreateBox", "CreateCylinder", "BBox",
-        SEPARATOR,
+        group("Model"),
+        "Unsubdivide",
+        group("Measure"),
         "Measure", "MeasureGap", "MeasureClearance", "MeasureAngle", "MeasureBBox",
-        SEPARATOR,
+        group("Dimension"),
         "DimensionLinear", "DimensionBaseline", "DimensionAngle", "DimensionRadius",
-        SEPARATOR,
+        group("Material"),
         "CreatePopup", "SME_GetFromSelection", "MatchMaterial", "SelectSameMaterial", "SmeWire",
-        SEPARATOR,
+        group("Layer"),
         "MoveToLayer",
+        group("Timeline", center=True),
+        "TimelineStart", "TimelineStartBack", "TimelineStartAtCursor", "TimelineStartZero", "TimelineEndAtCursor",
+        "TimelineEndForward", "TimelineEnd", "TimelineFps",
+        group("Size"),
+        "Size",
     ],
-    # the buttons at the right end of the toolbar, in order, after a stretch (their own column in the editor)
-    "right": ["Size"],
     "markSize": 8,
     "markColor": "#ff007f",
     "separatorColor": "#242424",
@@ -66,6 +89,8 @@ DEFAULTS = {
     "showHelp": True,
     # folders texture dialogs start in: with several, a menu asks which (read by AlecTools_caddy.map_folders)
     "mapFolders": [],
+    # the background behind every group of buttons ("": none); a group's own "color" wins
+    "groupBackground": "",
 }
 
 # buttons shown pressed while getCoordCenter() returns this value, as the macros' own isChecked
@@ -74,6 +99,11 @@ COORD_CENTER = {
     "UseSelectionCenter": "selection",
     "UseTransformCoordinateCenter": "system",
 }
+
+# buttons shown pressed while their caddy is open: {macro name: (section, variant or None)}, read from the macro files by build
+CADDY_MACROS = {}
+CADDY_CALL_RE = re.compile(r'AlecTools_(runCaddyTool|toggleTool|switchTool|toggleModeTool)\s+"([^"]+)"(.*)')
+TYPE_RE = re.compile(r'typeName:\\"(\w+)\\"')
 
 # macros that open their caddy when they read AlecTools_wantsOptions(): right click on their button
 WITH_OPTIONS = {"UniversalConverter", "MapConverter", "LightConverter"}
@@ -114,7 +144,7 @@ def config_file():
 
 
 def default_names():
-    return [name for name in DEFAULTS["buttons"] + DEFAULTS["right"] if name != SEPARATOR]
+    return [name for name in DEFAULTS["buttons"] if not is_group(name)]
 
 
 def menu_macros(items):
@@ -128,9 +158,20 @@ def menu_macros(items):
 # end, with the separators it has in the defaults, and one that is no default any more goes, so an update changes a toolbar the user already edited too
 def load_config():
     config = json.loads(json.dumps(DEFAULTS))
+    converted = False
     if os.path.isfile(config_file()):
         with open(config_file(), encoding="utf-8") as f:
-            config.update(json.load(f))
+            saved = json.load(f)
+        config.update(saved)
+        if not any(is_group(n) for key in ("buttons", "right") for n in saved.get(key, [])):
+            colors = config.pop("groupColors", {})
+            info = macro_info()
+            for key in [k for k in ("buttons", "right") if k in saved]:
+                config[key] = named_groups(config[key], colors, info)
+            converted = True
+        if "right" in config:
+            config["buttons"] = without_right(config["buttons"], config.pop("right"))
+            converted = True
         gone = [n for n in config.get("known", []) if n not in default_names()]
         config["buttons"] = [n for n in config["buttons"] if n not in gone]
         known = config.get("known", config["buttons"])
@@ -140,31 +181,85 @@ def load_config():
         for menu in menus:
             config["buttons"] = [n for n in config["buttons"] if n not in menu_macros(MENUS[menu]["items"])]
         if menus:
-            config["buttons"] = menus + [SEPARATOR] + config["buttons"]
-        config["buttons"] += with_separators([n for n in new if n not in MENUS])
-    # a button at the right end is not on the left too (a toolbar saved before "right" had them there)
-    config["buttons"] = single_separators([n for n in config["buttons"] if n not in config["right"]])
+            config["buttons"] = [dict(DEFAULTS["buttons"][0])] + menus + config["buttons"]
+        config["buttons"] += with_groups([n for n in place_new(config["buttons"], new) if n not in MENUS])
+    one_center(config["buttons"])
+    if converted:
+        save_config(config)
     return config
 
 
-def single_separators(names):
-    out = []
-    for name in names:
-        if not (name == SEPARATOR and out and out[-1] == SEPARATOR):
-            out.append(name)
+# a toolbar saved with a right end ("right", before groups could be centered): its entries go to the end, and the Timeline
+# group, if there is one and no group is centered yet, is centered, so they stay at the right
+def without_right(buttons, right):
+    buttons = [n for n in buttons if is_group(n) or n not in right] + right
+    if not any(is_group(n) and n.get("center") for n in buttons):
+        for header in [n for n in buttons if is_group(n) and n["group"] == "Timeline"][:1]:
+            header["center"] = True
+    return buttons
+
+
+# only the first centered group stays centered (a new default's group may come centered from the defaults)
+def one_center(names):
+    centered = [n for n in names if is_group(n) and n.get("center")]
+    for header in centered[1:]:
+        header["center"] = False
+
+
+# a toolbar saved before groups had names: each run of buttons between separators becomes a group with the name the toolbar
+# showed for it then (the "Group" most of its buttons' "Group - Name" have) and the color it had by that name
+def named_groups(names, colors, info):
+    out, run = [], []
+    for name in names + [SEPARATOR]:
+        if name != SEPARATOR:
+            run.append(name)
+        elif run:
+            title = title_of([entry_text(n, info) for n in run])
+            out += [group(title, colors.get(title, ""))] + run
+            run = []
     return out
 
 
-# names in the defaults' order, a separator before each one that has one in front of it there (and before the first)
-def with_separators(names):
+# the "Group - Name" text of a toolbar entry: a field's title, a menu's title or a macro's buttonText
+def entry_text(name, info):
+    if name in MENUS:
+        return MENUS[name]["title"]
+    return FIELD_TITLES.get(name) or info.get(name, (name, None))[0]
+
+
+# the "Group" most of these "Group - Name" texts have
+def title_of(texts):
+    names = [text.split(" - ")[0] for text in texts]
+    return max(names, key=names.count)
+
+
+# puts each new default next to the default before or after it, when the saved toolbar has that one; returns the others
+def place_new(buttons, new):
+    rest = []
+    defaults = DEFAULTS["buttons"]
+    for name in [n for n in defaults if n in new and n not in MENUS]:
+        i = defaults.index(name)
+        before = defaults[i - 1] if i > 0 else None
+        after = defaults[i + 1] if i + 1 < len(defaults) else None
+        if not is_group(before) and before in buttons:
+            buttons.insert(buttons.index(before) + 1, name)
+        elif not is_group(after) and after in buttons:
+            buttons.insert(buttons.index(after), name)
+        else:
+            rest.append(name)
+    return rest + [n for n in new if n in MENUS]
+
+
+# names in the defaults' order, each run of them led by a copy of the header of its group there
+def with_groups(names):
     out = []
-    gap = True
+    header = None
     for name in DEFAULTS["buttons"]:
-        if name == SEPARATOR:
-            gap = True
+        if is_group(name):
+            header = name
         elif name in names:
-            out += [SEPARATOR, name] if gap else [name]
-            gap = False
+            out += [dict(header), name] if header else [name]
+            header = None
     return out
 
 
@@ -184,6 +279,22 @@ def macro_info():
                 icon = re.search(FIELD_RE.format("iconName"), header, re.M)
                 info[name] = (text.group(1) if text else name, icon.group(1) if icon else None)
     return info
+
+
+# the macros that open a caddy; the variant tells apart macros of one caddy: the create type (typeName) or the Transform Bar mode
+def caddy_macros():
+    found = {}
+    for path in glob.glob(os.path.join(rt.AlecTools_path("macros"), "*.mcr")):
+        with open(path, encoding="utf-8") as f:
+            for block in re.split(r"(?m)^(?=macroScript\s)", f.read()):
+                name = re.match(r"macroScript\s+(\w+)", block)
+                call = CADDY_CALL_RE.search(block)
+                if name and call:
+                    kind, section, rest = call.groups()
+                    typed = TYPE_RE.search(rest)
+                    mode = re.findall(r'"([^"]*)"', rest)[-1] if kind == "toggleModeTool" else None
+                    found[name.group(1)] = (section, typed.group(1) if typed else mode)
+    return found
 
 
 # dock edge
@@ -222,7 +333,7 @@ def add_button(bar, name, info):
         action.setIcon(QtGui.QIcon(icon))
     action.triggered.connect(lambda checked=False, n=name: run(bar, n))
     action.setData(name)
-    action.setCheckable(name in COORD_CENTER)
+    action.setCheckable(name in COORD_CENTER or name in CADDY_MACROS)
 
 
 # the path of a Max icon by its file name: the resource folders are not known, so ":/Icons" is searched
@@ -310,7 +421,7 @@ def add_option_marks(bar, config):
 
 
 def right_click(bar, widget):
-    if AlecToolbarFields.reset_fields(widget):
+    if any(module.reset_fields(widget) for module in FIELD_MODULES):
         return
     for action in bar.actions():
         if action.data() in WITH_OPTIONS and bar.widgetForAction(action) is widget:
@@ -327,12 +438,41 @@ class ToolbarClicks(AlecToolbarFields.RightClicks):
         right_click(root, obj)
 
 
+# the variant of the open caddy: the Transform Bar's mode, a create tool's type, else None
+def open_variant(section):
+    if section == "Transform Bar":
+        return str(rt.AlecTransformBar_mode).lstrip("#").lower()
+    shape = rt.AlecTools_createShape  # set before its caddy shows; left over after, harmless for a caddy without variants
+    return str(shape.name) if shape is not None else None
+
+
+# a macro with a variant is pressed for its own; one without, for any variant no other macro of its caddy claims
+def caddy_pressed(name, section, variant):
+    own_section, own = CADDY_MACROS[name]
+    if own_section != section:
+        return False
+    if own is not None:
+        return own == variant
+    return not any(s == section and v is not None and v == variant for s, v in CADDY_MACROS.values())
+
+
 def refresh_checked(bar):
     center = str(rt.getCoordCenter())
+    section = str(rt.AlecTools_caddyOpen)
+    variant = open_variant(section)
     for action in bar.actions():
         name = action.data()
         if name in COORD_CENTER:
             action.setChecked(COORD_CENTER[name] == center)
+        elif name in CADDY_MACROS:
+            action.setChecked(caddy_pressed(name, section, variant))
+
+
+# what a caddy calls when it opens or closes, and a create type or Transform Bar mode changes
+def refresh_buttons():
+    bar = GetQMaxMainWindow().findChild(QtWidgets.QToolBar, OBJECT_NAME)
+    if bar is not None:
+        refresh_checked(bar)
 
 
 # what tools/setup/toolbarEvents.ms calls when Max reports a change (selection, transform, geometry, units)
@@ -341,42 +481,41 @@ def refresh_all():
     bar = window.findChild(QtWidgets.QToolBar, OBJECT_NAME)
     if bar is not None:
         refresh_checked(bar)
-    AlecToolbarFields.refresh_fields(window)
-
+    for module in FIELD_MODULES:
+        parent = window if module.OUTSIDE_TOOLBAR else bar
+        if parent is not None:
+            module.refresh_fields(parent)
 
 
 # Max's theme draws toolbar separators almost invisible; buttons and separators leave room for the group titles under them
 def separator_style(config):
     return ("QToolBar::separator {{ background: {}; width: {w}px; height: {w}px; margin: 4px {m}px {bottom}px {m}px; }}"
-            " QToolBar > QToolButton {{ margin-bottom: {t}px; }}").format(
+            " QToolBar > QToolButton {{ margin-bottom: {t}px; }}"
+            # idle buttons let a group's background through; hovered, pressed or checked they keep Max's look
+            " QToolBar > QToolButton:!hover:!pressed:!checked {{ background: transparent; }}").format(
         config["separatorColor"], w=config["separatorWidth"], m=config["separatorMargin"], bottom=4 + TITLE_HEIGHT, t=TITLE_HEIGHT)
 
 
-# group titles: the toolbar's actions split at the separators, each group named by the "Group" most of its buttons' "Group - Name" have
-TITLE_HEIGHT = 12  # pixels under the buttons (the toolbar's layout ignores a bottom margin: the buttons, fields and separators get it)
+# group titles: each group's name from its header, under its buttons
+TITLE_HEIGHT = AlecToolbarFields.TITLE_HEIGHT  # pixels under the buttons; the buttons, fields and separators leave it free
 
 
-def group_title(actions):
-    names = []
-    for action in actions:
-        name = action.data()
-        text = AlecToolbarFields.FIELDS[name]["title"] if name in AlecToolbarFields.FIELDS else action.text()
-        names.append(text.split(" - ")[0])
-    return max(names, key=names.count)
+# the toolbar entries that are fields, not buttons: {name: title}
+FIELD_TITLES = {name: spec["title"] for module in FIELD_MODULES for name, spec in module.FIELDS.items()}
 
 
-def groups(bar):
-    found = [[]]
-    for action in bar.actions():
-        if action.isSeparator():
-            found.append([])
-        elif action.data() and bar.widgetForAction(action).isVisible():  # not the spacer, which has no name
-            found[-1].append(action)
-    return [g for g in found if g]
+# (header, its shown actions) for each group with a shown entry; groups is the [(header, entry names)] build made. The actions
+# are looked up on the bar each time: a replaced toolbar still paints once after its actions are deleted
+def shown_groups(bar, groups):
+    live = {a.data(): a for a in bar.actions() if a.data() and bar.widgetForAction(a).isVisible()}
+    found = [(header, [live[n] for n in names if n in live]) for header, names in groups]
+    return [(header, actions) for header, actions in found if actions]
 
 
-# paints the titles in the room under the buttons; covers the toolbar, lets the mouse through and follows its size
-class GroupTitles(QtWidgets.QWidget):
+# a layer the size of the toolbar that lets the mouse through, over or under the buttons
+class BarOverlay(QtWidgets.QWidget):
+    on_top = True  # over the buttons, else under them
+
     def __init__(self, bar):
         super().__init__(bar)
         self.setAttribute(QtCore.Qt.WA_TransparentForMouseEvents)
@@ -385,9 +524,49 @@ class GroupTitles(QtWidgets.QWidget):
     def eventFilter(self, obj, event):
         if event.type() in (QtCore.QEvent.Resize, QtCore.QEvent.LayoutRequest, QtCore.QEvent.Show):
             self.resize(obj.size())
-            self.raise_()
+            if self.on_top:
+                self.raise_()
+            else:
+                self.lower()
             self.update()
         return False
+
+
+# a group's background color, under its buttons and title: its own (its header's "color") or the one of every group
+class GroupBackgrounds(BarOverlay):
+    on_top = False
+
+    def __init__(self, bar, config, groups):
+        self.groups = groups
+        self.default = config["groupBackground"]
+        super().__init__(bar)
+        self.lower()
+
+    def paintEvent(self, event):
+        bar = self.parent()
+        p = QtGui.QPainter(self)
+        p.setRenderHint(QtGui.QPainter.Antialiasing)
+        p.setPen(QtCore.Qt.NoPen)
+        for header, actions in shown_groups(bar, self.groups):
+            color = header["color"] or self.default
+            if not color:
+                continue
+            area = bar.widgetForAction(actions[0]).geometry().united(bar.widgetForAction(actions[-1]).geometry())
+            if bar.orientation() == QtCore.Qt.Horizontal:
+                area = QtCore.QRect(area.left() + 1, 0, area.width() - 2, self.height() - 1)
+            else:
+                area = QtCore.QRect(0, area.top() + 1, self.width() - 1, area.height() - 2)
+            p.setBrush(QtGui.QColor(color))
+            p.drawRoundedRect(area, 4, 4)
+
+
+# paints the titles in the room under the buttons
+class GroupTitles(BarOverlay):
+    # centered: the CenterSpacer, or None when no group is centered
+    def __init__(self, bar, groups, centered):
+        self.groups = groups
+        self.centered = centered
+        super().__init__(bar)
 
     def paintEvent(self, event):
         bar = self.parent()
@@ -397,22 +576,58 @@ class GroupTitles(QtWidgets.QWidget):
         font = p.font()
         font.setPixelSize(TITLE_HEIGHT - 2)
         p.setFont(font)
-        p.setPen(QtGui.QColor("#9a9a9a"))
-        for actions in groups(bar):
+        for header, actions in shown_groups(bar, self.groups):
             first = bar.widgetForAction(actions[0]).geometry()
             last = bar.widgetForAction(actions[-1]).geometry()
-            text = group_title(actions)
+            cramped = header.get("center") and self.centered is not None and self.centered.cramped
+            text = CRAMPED_TEXT if cramped else header["group"]
+            p.setPen(QtGui.QColor("#e06c6c" if cramped else "#9a9a9a"))
             width = max(last.right() - first.left(), p.fontMetrics().horizontalAdvance(text))  # a one-button group's title may run wider
             center = (first.left() + last.right()) // 2
             p.drawText(QtCore.QRect(center - width // 2, self.height() - TITLE_HEIGHT - 1, width, TITLE_HEIGHT), QtCore.Qt.AlignCenter, text)
 
 
-# the left buttons, then the "right" ones after a stretch and a separator
-def ordered(config):
-    right = config["right"]
-    if not right:
-        return config["buttons"]
-    return config["buttons"] + [SPACER] + ([] if right[0] == SEPARATOR else [SEPARATOR]) + right
+# the space at the start of a toolbar with a centered group: its length keeps that group in the middle, the other groups packed
+# on both sides of it, and the stretch at the end takes what is left. cramped: True while there is too little room for the
+# middle (the group then goes as near to it as it can)
+class CenterSpacer(QtWidgets.QWidget):
+    def __init__(self, bar):
+        super().__init__()
+        self.names = []  # the centered group's entries, set once they are all added
+        self.after = None  # the stretch at the end, added last
+        self.cramped = False
+        self.setFixedSize(0, 0)
+        bar.installEventFilter(self)
+
+    def eventFilter(self, obj, event):
+        if event.type() in (QtCore.QEvent.Resize, QtCore.QEvent.LayoutRequest, QtCore.QEvent.Show):
+            self.place(obj)
+        return False
+
+    def place(self, bar):
+        widgets = [bar.widgetForAction(a) for a in bar.actions() if a.data() in self.names]
+        widgets = [w for w in widgets if w.isVisible()]
+        if not widgets or self.after is None:
+            return
+        horizontal = bar.orientation() == QtCore.Qt.Horizontal
+        if horizontal:
+            start, end, length = widgets[0].geometry().left(), widgets[-1].geometry().right(), self.width()
+            free, middle = length + self.after.width(), bar.width() // 2
+        else:
+            start, end, length = widgets[0].geometry().top(), widgets[-1].geometry().bottom(), self.height()
+            free, middle = length + self.after.height(), bar.height() // 2
+        wanted = length + middle - (start + end) // 2
+        fit = max(0, min(wanted, free))
+        self.cramped = abs(fit - wanted) > 1
+        if fit != length:
+            self.setFixedSize(fit, 0) if horizontal else self.setFixedSize(0, fit)
+
+
+def add_stretch(bar):
+    widget = QtWidgets.QWidget()
+    widget.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding)
+    bar.addWidget(widget)
+    return widget
 
 
 def build(window, config):
@@ -423,35 +638,54 @@ def build(window, config):
     bar.setToolButtonStyle(QtCore.Qt.ToolButtonFollowStyle)
     bar.setStyleSheet(separator_style(config))
     info = macro_info()
-    if any(name in AlecToolbarFields.FIELDS for name in ordered(config)):
-        rt.fileIn(rt.AlecTools_path("tools/transform/transformFields.ms"))
-    for name in ordered(config):
-        if name == SPACER:
-            spacer = QtWidgets.QWidget()
-            spacer.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Preferred)
-            bar.addWidget(spacer)
-        elif name == SEPARATOR:
+    CADDY_MACROS.clear()
+    CADDY_MACROS.update(caddy_macros())
+    names = [n for n in config["buttons"] if not is_group(n)]
+    for module in FIELD_MODULES:
+        if any(name in module.FIELDS for name in names):
+            rt.fileIn(rt.AlecTools_path(module.SCRIPT))
+    groups = []  # [(header, its entries' names)]
+    spacer = None  # with a centered group: the CenterSpacer at the start, the other groups packed around that group
+    if any(is_group(n) and n.get("center") for n in config["buttons"]):
+        spacer = CenterSpacer(bar)
+        bar.addWidget(spacer)
+    for name in config["buttons"]:
+        if not is_group(name):
+            add_entry(bar, name, config, info)
+            if groups:
+                groups[-1][1].append(name)
+            continue
+        # a separator between groups, none at the start
+        if bar.actions() and bar.actions()[-1].data():
             bar.addSeparator()
-        elif name in AlecToolbarFields.FIELDS:
-            fields = AlecToolbarFields.TransformFields(name, config)
-            fields.setContentsMargins(0, 0, 0, TITLE_HEIGHT)
-            bar.addWidget(fields).setData(name)
-        elif name in MENUS:
-            add_menu(bar, name, info)
-        elif name in info:
-            add_button(bar, name, info)
+        groups.append((name, []))
+    if spacer is not None:
+        spacer.names = next(entries for header, entries in groups if header.get("center"))
+        spacer.after = add_stretch(bar)
     # a macro without an icon shows its text
     for action in bar.actions():
-        if action.icon().isNull() and action.data() and action.data() not in AlecToolbarFields.FIELDS:
+        if action.icon().isNull() and action.data() and action.data() not in FIELD_TITLES:
             bar.widgetForAction(action).setToolButtonStyle(QtCore.Qt.ToolButtonTextOnly)
     add_option_marks(bar, config)
-    GroupTitles(bar)
+    GroupBackgrounds(bar, config, groups)
+    GroupTitles(bar, groups, spacer)
     # on the toolbar's own widgets only: a filter on the whole application runs Python for every event in Max
     clicks = ToolbarClicks(bar)
     for widget in [bar] + bar.findChildren(QtWidgets.QWidget):
         widget.installEventFilter(clicks)
     refresh_checked(bar)
     return bar
+
+
+# one toolbar entry that is not a group header: a field, a menu or a macro's button
+def add_entry(bar, name, config, info):
+    module = next((m for m in FIELD_MODULES if name in m.FIELDS), None)
+    if module is not None:
+        bar.addWidget(module.make(name, config)).setData(name)
+    elif name in MENUS:
+        add_menu(bar, name, info)
+    elif name in info:
+        add_button(bar, name, info)
 
 
 def create(config=None):

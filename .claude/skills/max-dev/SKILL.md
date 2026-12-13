@@ -16,8 +16,8 @@ Pick the rows that match the task and read those doc sections first:
 | Task touches | Read | Copy as template |
 |---|---|---|
 | any MAXScript at all | `docs/verified/maxscript.md` (always) | — |
-| a caddy (Qt panel with options) | `docs/patterns/caddy.md`, `docs/patterns/caddy-help.md` | `tools/create/bbox.ms` + `tools/create/bboxCaddy.py`, or `tools/transform/distribute.ms` + `tools/transform/distributeCaddy.py` |
-| Esc, Cancel, key handling, closing | `docs/patterns/esc.md` — mandatory, no exceptions | — |
+| a caddy (Qt panel with options) | `docs/patterns/caddy.md`, `docs/patterns/caddy-help.md`, `docs/patterns/caddy-look.md` | `tools/create/bbox.ms` + `tools/create/bboxCaddy.py`, or `tools/transform/distribute.ms` + `tools/transform/distributeCaddy.py` |
+| Esc, Cancel, key handling, closing | `docs/patterns/esc.md` (Esc near MAXScript run from Qt can crash Max) | — |
 | a popup at the mouse | `docs/patterns/caddy.md` | `tools/transform/typeTransform.ms` + `tools/transform/typeTransformCaddy.py` |
 | picks or clicks in a viewport | `docs/patterns/viewport.md`, `docs/verified/viewport-picks.md` | `tools/transform/distribute.ms` (picks from a caddy), `tools/measure/measureAngle.ms` (a measuring `tool`) |
 | macros, shortcuts, icons | `docs/patterns/macros.md`, `docs/verified/macros.md` | any `AlecTools/macros/*.mcr` |
@@ -64,9 +64,18 @@ For behavior questions ("does `polyop` work on an Edit Poly modifier?", "what do
 - A change in `core/` needs a Max restart: stop and tell the user instead of re-running into stale code.
 - A test failing on a leftover hidden caddy means an exception between create and show: fix that, not the test.
 
+When a test fails or the user reports a bug, find the cause before changing code:
+- Read the whole failure and any Listener exception; check the recent diff and compare with a similar tool that works.
+- Write one hypothesis in the reply: "X fails because Y". If the code can't confirm it, one probe batch (§ 3), not a guessed fix inside a test run.
+- One fix for that cause; no extra changes bundled in.
+- A second fix that fails means the approach is likely wrong: stop and talk it over with the user instead of trying a third.
+
 ## 6. Done means
 
 - If the change needed a test, it ran via `max-test` with **0 failures** — never claim a tool works before that.
+- A bug counts as fixed only when the original symptom was checked (a test check for it, or a hand check for the user), not because the code changed.
+- Before the final reply, go back through the request (or the plan phase) point by point: say what is done, what is not, what only the user can check by hand.
+- No "should work" / "probably fixed" in the final reply: either "the test passed" or "not tested, because ...".
 - Anything involving real key presses or mouse (Esc, shortcuts, clicks, drags) additionally gets a short list of hand checks for the user; a passing test does not prove a real key press.
 - Macro is thin (one call into `lib/common.ms`), names follow `AlecTools_` / `Alec<Tool>_`, no empty `try...catch()`, no dead code, everything in English.
 - No commit, no mzp build, no push — those happen only through the user's `/release`.

@@ -15,7 +15,6 @@ BASE_LINES = [
 
 class CylinderTool(AlecTools_createCaddy.CreateCaddy):
     SECTION = "CreateCylinder"
-    TITLE = "Create Cylinder"
     TYPES = ["Cylinder", "Sphere", "Circle"]
     DIAMETER = True
 
@@ -44,15 +43,18 @@ class Sphere(CylinderTool):
     SIZES = [("R", "x")]
     SEGS = [("N", "all", 32, 4)]
     SEGS_GLOBAL = "AlecCreateSphere_segs"
-    TOGGLES = [("H", "half", "A hemisphere")]
+    TOGGLES = [("H", "Half","A hemisphere"), ("U", "Quad", "A quad sphere: a cube pushed round, even faces (Editable Poly)")]
+    OWN_TOGGLES = {"U": ("AlecCreateSphere_toggleQuad", "AlecCreateSphere_quad")}
     HELP = AlecTools_createCaddy.help_text([
         "Click: the pivot point, the radius (snaps: S); 2P / 3P: the circle, its middle is the pivot point.",
-        "Size: R radius (D with O). Segs: N segments (4 or more).",
+        "Size: R radius (D with O). Segs: N segments around (4 or more).",
     ] + BASE_LINES + [
         "Alt+X / Y / Z: 2 clicks, their distance is R (D with O).",
         "Pivot: always on the origin; the sphere is placed around it. B bottom (on the plane), C center,",
         "    V pick the middle of a side of its cube or the center. The hatched circle lies on the plane.",
         "H: a hemisphere.",
+        "U: a quad sphere (kept for the session): a cube with N / 4 segments a side pushed round, quads of near",
+        "    equal size, an Editable Poly. A quad hemisphere is open at the bottom.",
     ])
 
 

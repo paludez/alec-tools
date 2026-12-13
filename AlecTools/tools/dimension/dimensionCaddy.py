@@ -220,7 +220,8 @@ class DimensionEditCaddy(AlecTools_caddy.Caddy):
         if self.command == "linear":
             self.add_button("Chain", "Continue", "Click an end: keep the changes and go on dimensioning from it",
                             lambda: rt.AlecDimension_editPick(rt.Name("continue")))
-        self.styles_button = self.add_toggle("", "Style values ▸", False, self.show_styles)
+        self.styles_button = self.add_button("", "Style values ▸", "The style values, each one can override the style here",
+                                             self.show_styles)
         self.styles = self.style_grid()
         self.body.addWidget(self.styles)
         self.styles.hide()
@@ -256,7 +257,7 @@ class DimensionEditCaddy(AlecTools_caddy.Caddy):
         self.refresh()
 
     def show_styles(self):
-        shown = self.styles_button.isChecked()
+        shown = self.styles.isHidden()
         self.styles.setVisible(shown)
         self.styles_button.setText("Style values ▾" if shown else "Style values ▸")
         self.layout().activate()

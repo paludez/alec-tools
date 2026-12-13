@@ -53,7 +53,7 @@ class MaxSettingsCaddy(AlecTools_caddy.Caddy):
     dialog_open = False
 
     def __init__(self):
-        super().__init__(SECTION, SECTION, "", "", buttons=False)
+        super().__init__(SECTION, "Settings - Max Settings", "", "", buttons=False)
 
     def build(self):
         self.setStyleSheet(self.styleSheet() + STYLE)

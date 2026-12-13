@@ -1,14 +1,17 @@
 -- Create: the logic behind the Material Create (tools/material/materialCreatePopup.py). In the Slate Material Editor the node is made at the mouse: the
 -- editor's own context menu makes a placeholder there (tools/material/smeCursor.py) and the node is made at its position; when that is not
 -- possible it is put next to the selected nodes. A new node takes what is selected when it fits and goes next to it instead (see
--- AlecCreate_composeTip): selected maps become the inputs of an OSL Mix, CompTex, NormalMap or Triplanar, and fill a map Multi/Sub; selected
--- materials fill a Multi/Sub; a NormalMap or a bitmap goes into the selected material's empty slot. A material node has its unused slots
--- hidden. Swap order turns round the inputs of the selected OSL Mix or CompTex. In a viewport a material is assigned to the selected objects.
+-- AlecCreate_compose): selected maps become the inputs of a CompTex, Mix, Falloff, NormalMap, Triplanar, Color Correction or Color2Bump,
+-- and fill a map Multi/Sub; selected materials fill a Multi/Sub; a NormalMap or a bitmap goes into the selected material's empty slot. A
+-- material node has its unused slots hidden. Swap order turns round the inputs of the selected CompTex or Mix. In a viewport a material is assigned to the selected objects.
+-- Presets are named VRayMtls, made once and reused by name. Everything here is for V-Ray GPU.
+-- Alt+click over a viewport also shows the material in Slate (AlecCreate_showInSlate).
 
--- the class called className in classes (material.classes, textureMap.classes), undefined when it is not installed
+-- the class called className in classes (material.classes, textureMap.classes), undefined when it is not installed. Names ignore case: a
+-- class name as text keeps the spelling Max met first
 fn AlecCreate_class classes className =
 (
-	local found = for c in classes where (c as string) == className collect c
+	local found = for c in classes where stricmp (c as string) className == 0 collect c
 	if found.count == 0 then undefined else found[1]
 )
 
@@ -44,12 +47,10 @@ fn AlecCreate_nodePosition view nodes =
 )
 
 -- how a new node opens: with its unused slots hidden when it is a material, but not a Multi/Sub (its slots are what it is made to be filled
--- through), or an Uber Bitmap (every OSL map is of the class OSLMap). An Uber Bitmap at the mouse gets the editor's own Hide All instead
--- (tools/material/smeCursor.py), which a script cannot do on a node it cannot find on the screen
+-- through)
 fn AlecCreate_collapse node item =
 (
-	if (superClassOf item == material and classOf item != Multimaterial) or AlecTools_isUberBitmap item do
-		node.hideUnusedNodeSlots = true
+	if superClassOf item == material and classOf item != Multimaterial do node.hideUnusedNodeSlots = true
 )
 
 -- makes the node, selected
@@ -61,16 +62,23 @@ fn AlecCreate_placeNode view item pos =
 
 fn AlecCreate_addNode view item nodes = AlecCreate_placeNode view item (AlecCreate_nodePosition view nodes)
 
+-- the selected nodes that take a material: geometry (not a camera or light target) and renderable shapes; a group head is skipped, its
+-- members are selected with it
+fn AlecCreate_assignTargets =
+	for o in selection where not (isGroupHead o) and AlecTools_isMeasurable o and (superClassOf o != shape or o.render_renderable) collect o
+
+-- gives item
 fn AlecCreate_assign item =
 (
-	local targets = for o in selection where isProperty o #material collect o
-	if targets.count == 0 then displayTempPrompt "Create: select something first" 3000
+	local targets = AlecCreate_assignTargets()
+	if targets.count == 0 then displayTempPrompt "Create: select objects first" 3000
 	else
 	(
 		undo "Create Material" on for o in targets do o.material = item
 		completeRedraw()
 		displayTempPrompt ("Create: " + classOf item as string + " assigned") 3000
 	)
+	item
 )
 
 -- left before right, the upper one first when they are level (the Slate view moves the inputs of a node it connects, so they can be)
@@ -121,20 +129,28 @@ fn AlecCreate_selectedMaterials view =
 fn AlecCreate_selectedMultis view =
 	AlecCreate_topToBottom (for n in view.GetSelectedNodes() where classOf n.reference == Multimaterial collect n)
 
--- the two input slots of a map class that mixes two maps, undefined for any other class
-fn AlecCreate_slots className =
+-- the input slots of a map class in the order the selected maps fill them, undefined when count maps do not fit them
+fn AlecCreate_inputs className count =
 (
-	case className of
+	local slots = case className of
 	(
-		"osl_MixColor": #(#a_map, #b_map)
 		"VRayCompTex": #(#sourceA, #sourceB)
-		default: undefined
+		"Mix": #(#map1, #map2)
+		"falloff": #(#map1, #map2)
+		"VRayNormalMap": #(#normal_map)
+		"VRayTriplanarTex": #(#texture)
+		"Color_Correction": #(#map)
+		"VRayColor2Bump": #(#map)
+		default: #()
 	)
+	if count >= 1 and count <= slots.count then slots else undefined
 )
 
--- the two input slots of a map in the scene, undefined when it does not mix two maps (every OSL map is of the class OSLMap)
-fn AlecCreate_slotsOf item =
-	AlecCreate_slots (if classOf item == OSLMap and item.OSLShaderName == "MixColor" then "osl_MixColor" else classOf item as string)
+-- the two input slots of a map class whose inputs can be swapped (CompTex, Mix), undefined for any other class
+fn AlecCreate_slots className = if findItem #("VRayCompTex", "Mix") className > 0 then AlecCreate_inputs className 2 else undefined
+
+-- the two input slots of a map in the scene, undefined when it does not mix two maps
+fn AlecCreate_slotsOf item = AlecCreate_slots (classOf item as string)
 
 -- the selected maps of the active Slate view whose two inputs can be swapped
 fn AlecCreate_swappable =
@@ -142,7 +158,7 @@ fn AlecCreate_swappable =
 
 fn AlecCreate_canSwap = (AlecCreate_swappable()).count > 0
 
--- Swap order button: each selected OSL Mix or CompTex takes its inputs the other way round, as one undo step
+-- Swap order button: each selected CompTex or Mix takes its inputs the other way round, as one undo step
 fn AlecCreate_swapInputs =
 (
 	local items = AlecCreate_swappable()
@@ -156,28 +172,11 @@ fn AlecCreate_swapInputs =
 	displayTempPrompt "Create: inputs swapped" 3000
 )
 
--- the input slots of a map class in the order the selected maps fill them, undefined when count maps do not fit them
-fn AlecCreate_inputs className count =
-(
-	local slots = case className of
-	(
-		"osl_MixColor": #(#a_map, #b_map, #Mix_map)
-		"VRayCompTex": #(#sourceA, #sourceB)
-		"VRayNormalMap": #(#normal_map)
-		"VRayTriplanarTex": #(#texture)
-		default: #()
-	)
-	if count >= 1 and count <= slots.count then slots else undefined
-)
-
--- the selected nodes that become the inputs of a map of this class, in slot order: left one first, or from the top with three (A, B and
--- the mask of an OSL Mix); empty when they do not fit
+-- the selected nodes that become the inputs of a map of this class, in slot order (left one first); empty when they do not fit
 fn AlecCreate_inputNodes view className =
 (
 	local maps = AlecCreate_selectedMaps view
-	if AlecCreate_inputs className maps.count == undefined then #()
-	else if maps.count == 3 then AlecCreate_topToBottom maps
-	else maps
+	if AlecCreate_inputs className maps.count == undefined then #() else maps
 )
 
 fn AlecCreate_wire item className nodes =
@@ -194,9 +193,7 @@ fn AlecCreate_materialSlot mtl className =
 		"VRayMtl:VRayNormalMap": #texmap_bump
 		"OpenPBR_Material:VRayNormalMap": #geometry_normal_map
 		"VRayMtl:VRayBitmap": #texmap_diffuse
-		"VRayMtl:osl_UberBitmap2b": #texmap_diffuse
 		"OpenPBR_Material:VRayBitmap": #base_color_map
-		"OpenPBR_Material:osl_UberBitmap2b": #base_color_map
 		default: undefined
 	)
 )
@@ -274,25 +271,33 @@ fn AlecCreate_nodeRefs =
 	for i = 1 to view.GetNumNodes() collect (view.GetNode i).reference
 )
 
--- what a new node of this class does with what is selected in the active Slate view, "" when nothing: then it goes at the mouse, else
--- next to what it takes. Shown as the tip of its button
-fn AlecCreate_composeTip className =
+-- "map", "2 maps", "3 mtls": how many selected nodes a new node takes
+fn AlecCreate_countText count word = if count == 1 then word else (count as string) + " " + word + "s"
+
+-- what a new node of this class does with what is selected in the active Slate view: #(what it takes ("2 maps", "" for nothing), the
+-- class of the material it goes into ("" for none), the full sentence for the tip, "" for nothing). With nothing to take it goes at the
+-- mouse, else next to what it takes. The popup writes the first two into the button text
+fn AlecCreate_compose className =
 (
 	local view = AlecCreate_activeView()
-	local wires = (AlecCreate_inputNodes view className).count > 0
-	local links = AlecCreate_linkTarget view className != undefined
+	local inputs = (AlecCreate_inputNodes view className).count
+	local target = AlecCreate_linkTarget view className
+	local into = if target == undefined then "" else classOf target as string
+	local takes = if inputs > 0 then AlecCreate_countText inputs "map" else ""
+	local mats = (AlecCreate_selectedMaterials view).count
+	local maps = (AlecCreate_plainMaps view).count
 	case of
 	(
-		(className == "Multimaterial"): if (AlecCreate_selectedMaterials view).count > 0 then "Takes the selected materials" else ""
-		(className == "VRayMultiSubTex"): if (AlecCreate_plainMaps view).count > 0 then "Takes the selected maps" else ""
-		(wires and links): "Takes the selected map and goes into the selected material"
-		wires: "Takes the selected maps as its inputs"
-		links: "Goes into the selected material"
-		default: ""
+		(className == "Multimaterial"): if mats > 0 then #(AlecCreate_countText mats "mtl", "", "Takes the selected materials") else #("", "", "")
+		(className == "VRayMultiSubTex"): if maps > 0 then #(AlecCreate_countText maps "map", "", "Takes the selected maps") else #("", "", "")
+		(inputs > 0 and target != undefined): #(takes, into, "Takes the selected map and goes into the selected material")
+		(inputs > 0): #(takes, "", "Takes the selected maps as its inputs")
+		(target != undefined): #("", into, "Goes into the selected material")
+		default: #("", "", "")
 	)
 )
 
-fn AlecCreate_composes className = AlecCreate_composeTip className != ""
+fn AlecCreate_composes className = (AlecCreate_compose className)[3] != ""
 
 -- a Multi/Sub slot is free when it is empty or still holds the default material that a new Multi/Sub is made with: named Material #n and of
 -- the class Max makes there (a material of the user's can be named Material #n too)
@@ -388,7 +393,7 @@ fn AlecCreate_leftOf view target =
 	[(AlecCreate_nodeX n) - 250, AlecCreate_nodeY n]
 )
 
--- the node goes next to the selected nodes and takes what the class combines (see AlecCreate_composeTip): the maps as its inputs, the
+-- the node goes next to the selected nodes and takes what the class combines (see AlecCreate_compose): the maps as its inputs, the
 -- materials or maps in a Multi/Sub; then it goes into the selected material
 fn AlecCreate_addToSme item className =
 (
@@ -421,79 +426,52 @@ fn AlecCreate_textureRole file =
 	if found.count == 0 then undefined else found[1]
 )
 
--- the slot of a material class that a texture of this role goes into, undefined when it has none (an OpenPBR has no glossiness)
-fn AlecCreate_textureSlot className role =
+-- the slot of a VRayMtl that a texture of this role goes into, undefined when it has none
+fn AlecCreate_textureSlot role =
 (
-	case (className + ":" + (role as string)) of
+	case (role as string) of
 	(
-		"VRayMtl:base": #texmap_diffuse
-		"VRayMtl:rough": #texmap_reflectionGlossiness
-		"VRayMtl:gloss": #texmap_reflectionGlossiness
-		"VRayMtl:metal": #texmap_metalness
-		"VRayMtl:normal": #texmap_bump
-		"VRayMtl:bump": #texmap_bump
-		"VRayMtl:opacity": #texmap_opacity
-		"VRayMtl:emission": #texmap_self_illumination
-		"OpenPBR_Material:base": #base_color_map
-		"OpenPBR_Material:rough": #specular_roughness_map
-		"OpenPBR_Material:metal": #base_metalness_map
-		"OpenPBR_Material:normal": #geometry_normal_map
-		"OpenPBR_Material:bump": #bump_map
-		"OpenPBR_Material:opacity": #geometry_opacity_map
-		"OpenPBR_Material:emission": #emission_color_map
+		"base": #texmap_diffuse
+		"rough": #texmap_reflectionGlossiness
+		"gloss": #texmap_reflectionGlossiness
+		"metal": #texmap_metalness
+		"normal": #texmap_bump
+		"bump": #texmap_bump
+		"opacity": #texmap_opacity
+		"emission": #texmap_self_illumination
 		default: undefined
 	)
 )
 
--- the bitmap of a texture file: VRayBitmap for a VRayMtl, Uber Bitmap for an OpenPBR. What does not hold a color is read as linear data
-fn AlecCreate_loadBitmap mapClass file role =
+-- the VRayBitmap of a texture file. What does not hold a color is read as linear data
+fn AlecCreate_loadBitmap file role =
 (
-	local isData = role != undefined and role != "base" and role != "emission"
-	local item = AlecCreate_make "map" mapClass
-	if mapClass == "VRayBitmap" then
-	(
-		item.HDRIMapName = file
-		if isData do item.color_space = 0
-	)
-	else
-	(
-		item.filename = file
-		if isData do item.Filename_ColorSpace = "Raw"
-	)
-	item.name = filenameFromPath file
+	local item = VRayBitmap HDRIMapName:file name:(filenameFromPath file)
+	if role != undefined and role != "base" and role != "emission" do item.color_space = 0
 	item
 )
 
-fn AlecCreate_textureMap className file role =
-	AlecCreate_loadBitmap (if className == "VRayMtl" then "VRayBitmap" else "osl_UberBitmap2b") file role
-
--- the map goes into the slot, a normal map through the normal node of the material's renderer, and the material is set up to use it (a
--- VRayMtl with black reflection shows no roughness or metalness; a color already there is kept). Gives the map or normal node that went in
-fn AlecCreate_wireTexture item className role slot map =
+-- the map goes into the slot, a normal map through a VRayNormalMap, and the material is set up to use it (black reflection shows no
+-- roughness or metalness; a color already there is kept). Gives the map or normal node that went in
+fn AlecCreate_wireTexture item role slot map =
 (
-	local input = AlecTools_mapOutput map
-	if role == "normal" do
-	(
-		local normalNode = AlecCreate_make "map" (if className == "VRayMtl" then "VRayNormalMap" else "Normal_Bump")
-		normalNode.normal_map = input
-		input = normalNode
-	)
+	local input = map
+	if role == "normal" do input = VRayNormalMap normal_map:map
 	setProperty item slot input
-	case (className + ":" + role) of
+	case role of
 	(
-		"VRayMtl:rough": item.brdf_useRoughness = true
-		"VRayMtl:metal": item.reflection_metalness = 1.0
-		"VRayMtl:normal": item.texmap_bump_multiplier = 100
-		"OpenPBR_Material:emission": item.emission_weight = 1.0
+		"rough": item.brdf_useRoughness = true
+		"metal": item.reflection_metalness = 1.0
+		"normal": item.texmap_bump_multiplier = 100
 		default: ()
 	)
-	if className == "VRayMtl" and findItem #("rough", "gloss", "metal") role > 0 and item.Reflection == black do item.Reflection = white
+	if findItem #("rough", "gloss", "metal") role > 0 and item.Reflection == black do item.Reflection = white
 	input
 )
 
--- texture files go into the material, each to the slot its name says when that slot is empty (what is there is never replaced). Gives
+-- texture files go into the VRayMtl, each to the slot its name says when that slot is empty (what is there is never replaced). Gives
 -- #(material, the maps of the files that went nowhere, the maps of all the files, what went into the slots: maps or normal nodes)
-fn AlecCreate_fillFromFiles item className files =
+fn AlecCreate_fillFromFiles item files =
 (
 	local loose = #()
 	local maps = #()
@@ -501,40 +479,34 @@ fn AlecCreate_fillFromFiles item className files =
 	for file in files do
 	(
 		local role = AlecCreate_textureRole file
-		local slot = if role == undefined then undefined else AlecCreate_textureSlot className role
-		local map = AlecCreate_textureMap className file role
+		local slot = if role == undefined then undefined else AlecCreate_textureSlot role
+		local map = AlecCreate_loadBitmap file role
 		append maps map
-		if slot != undefined and getProperty item slot == undefined then append fed (AlecTools_mapSource (AlecCreate_wireTexture item className role slot map))
+		if slot != undefined and getProperty item slot == undefined then append fed (AlecCreate_wireTexture item role slot map)
 		else append loose map
 	)
 	#(item, loose, maps, fed)
 )
 
-fn AlecCreate_materialFromFiles className files =
-(
-	local item = AlecCreate_make "material" className
-	if className == "VRayMtl" do item.Reflection = white
-	AlecCreate_fillFromFiles item className files
-)
+fn AlecCreate_materialFromFiles files = AlecCreate_fillFromFiles (VRayMtl Reflection:white) files
 
--- the material that texture files go into instead of a new one: the only one selected in the active Slate view, undefined when there is
--- none or it is of a class without texture slots here
+-- the material that texture files go into instead of a new one: the only one selected in the active Slate view, when it is a VRayMtl
 fn AlecCreate_filesTarget =
 (
 	local mats = AlecCreate_selectedMaterials (AlecCreate_activeView())
-	if mats.count == 1 and findItem #("VRayMtl", "OpenPBR_Material") (classOf mats[1].reference as string) > 0 then mats[1].reference else undefined
+	if mats.count == 1 and classOf mats[1].reference == VRayMtl then mats[1].reference else undefined
 )
 
 fn AlecCreate_collapseMaps view maps =
 	for m in maps do AlecCreate_collapse (view.GetNodeByRef m) m
 
--- the files go into the selected material, whatever the button: their maps get nodes left of it, the ones that went nowhere under them
+-- the files go into the selected material: their maps get nodes left of it, the ones that went nowhere under them
 fn AlecCreate_fillSelected view target files =
 (
 	local made
 	undo "Fill Material" on
 	(
-		made = AlecCreate_fillFromFiles target (classOf target as string) files
+		made = AlecCreate_fillFromFiles target files
 		local pos = AlecCreate_leftOf view target
 		local stack = made[4] + made[2]
 		for i = 1 to stack.count do view.CreateNode stack[i] (pos + [0, 200 * (i - 1)])
@@ -545,9 +517,9 @@ fn AlecCreate_fillSelected view target files =
 )
 
 -- a new material over the Slate view goes at spot (next to the selection when undefined), the files that went nowhere as loose nodes under it
-fn AlecCreate_placeFromFiles view className files spot =
+fn AlecCreate_placeFromFiles view files spot =
 (
-	local made = AlecCreate_materialFromFiles className files
+	local made = AlecCreate_materialFromFiles files
 	local pos = if spot == undefined then AlecCreate_nodePosition view (view.GetSelectedNodes()) else spot
 	undo "Create Material" on
 	(
@@ -558,51 +530,48 @@ fn AlecCreate_placeFromFiles view className files spot =
 	made
 )
 
--- files buttons: over the Slate view they fill the selected material, else make a new one; over a viewport the new one goes to the
+-- VRayMtl from files: over the Slate view it fills the selected VRayMtl, else makes a new one; over a viewport the new one goes to the
 -- selected objects
-fn AlecCreate_fromFiles className files inSme spot =
+fn AlecCreate_fromFiles files inSme spot =
 (
 	local made
 	if inSme then
 	(
 		local view = AlecCreate_activeView()
 		local target = AlecCreate_filesTarget()
-		made = if target != undefined then AlecCreate_fillSelected view target files else AlecCreate_placeFromFiles view className files spot
+		made = if target != undefined then AlecCreate_fillSelected view target files else AlecCreate_placeFromFiles view files spot
 	)
 	else
 	(
-		made = AlecCreate_materialFromFiles className files
+		made = AlecCreate_materialFromFiles files
 		AlecCreate_assign made[1]
 	)
 	if made[2].count > 0 then
 		displayTempPrompt ("Create: not connected: " + (made[2].count as string) + " of " + (files.count as string) + " files, no free slot or the name did not say where (see the Listener)") 4000
 	else displayTempPrompt ("Create: " + (files.count as string) + " files connected") 3000
 	for m in made[2] do format "Create: not connected: %\n" m.name
+	made[1]
 )
 
--- VRayBitmap and UberBitmap buttons: a node per file, all selected, as one undo step. The first goes at spot, or when it is undefined next to
--- the selection and into the selected material's empty slot (see AlecCreate_addToSme); the others go under it
-fn AlecCreate_addBitmaps className files spot =
+-- VRayBitmap button: a node per file, all selected, as one undo step. The first goes at spot, or when it is undefined next to the selection
+-- and into the selected material's empty slot (see AlecCreate_addToSme); the others go under it
+fn AlecCreate_addBitmaps files spot =
 (
 	local view = AlecCreate_activeView()
-	local items = for file in files collect AlecCreate_loadBitmap className file (AlecCreate_textureRole file)
+	local items = for file in files collect AlecCreate_loadBitmap file (AlecCreate_textureRole file)
 	undo "Create Node" on
 	(
-		if spot == undefined then AlecCreate_addToSme items[1] className else AlecCreate_placeNode view items[1] spot
+		if spot == undefined then AlecCreate_addToSme items[1] "VRayBitmap" else AlecCreate_placeNode view items[1] spot
 		local first = view.GetNodeByRef items[1]
 		local pos = first.position
-		for i = 2 to items.count do AlecCreate_collapse (view.CreateNode items[i] (pos + [0, 200 * (i - 1)])) items[i]
+		for i = 2 to items.count do view.CreateNode items[i] (pos + [0, 200 * (i - 1)])
 		view.SetSelectedNodes items
 	)
 	displayTempPrompt ("Create: " + (items.count as string) + " bitmaps made") 3000
 )
 
--- the top selected node's unused slots, hidden or shown
-fn AlecCreate_setTopHideUnused hide =
-	(AlecCreate_topToBottom ((AlecCreate_activeView()).GetSelectedNodes()))[1].hideUnusedNodeSlots = hide
-
 -- Add button without the editor's menu: kind is "material" or "map", className a class name; inSme is whether the mouse was over the
--- Slate view when the popup opened (then it is a node next to the selection), else a material goes to the selected objects
+-- Slate view when the popup opened (then it is a node next to the selection), else a material goes to the selected objects. Gives the item
 fn AlecCreate_add kind className inSme =
 (
 	local item = AlecCreate_make kind className
@@ -613,4 +582,122 @@ fn AlecCreate_add kind className inSme =
 		displayTempPrompt ("Create: " + className + " made") 3000
 	)
 	else if kind == "material" do AlecCreate_assign item
+	item
 )
+
+-- the presets: #(name, #(property, value, ...)) for a VRayMtl. Colors are in the rendering space (0.7 = 178.5, docs/verified/materials.md)
+fn AlecCreate_presets =
+(
+	local w7 = color 178.5 178.5 178.5
+	local w9 = color 229.5 229.5 229.5
+	#(
+		#("White 0.7 matte", #(#Diffuse, w7, #Reflection, black)),
+		#("White 0.7 shiny", #(#Diffuse, w7, #Reflection, white, #reflection_glossiness, 1.0)),
+		#("White 0.7 glossy 0.7", #(#Diffuse, w7, #Reflection, white, #reflection_glossiness, 0.7)),
+		#("Metal shiny", #(#Diffuse, w9, #reflection_metalness, 1.0, #Reflection, white, #reflection_glossiness, 1.0)),
+		#("Metal glossy 0.7", #(#Diffuse, w9, #reflection_metalness, 1.0, #Reflection, white, #reflection_glossiness, 0.7)),
+		#("Glass shiny", #(#Diffuse, black, #Reflection, white, #Refraction, white, #refraction_ior, 1.5, #reflection_glossiness, 1.0, #refraction_glossiness, 1.0)),
+		#("Glass glossy 0.7", #(#Diffuse, black, #Reflection, white, #Refraction, white, #refraction_ior, 1.5, #reflection_glossiness, 0.7, #refraction_glossiness, 0.7))
+	)
+)
+
+-- the materials of every Slate view (none while Slate was not opened since the scene was loaded)
+fn AlecCreate_viewMaterials =
+(
+	local found = #()
+	for i = 1 to sme.GetNumViews() do
+	(
+		local view = sme.GetView i
+		for j = 1 to view.GetNumNodes() where superClassOf (view.GetNode j).reference == material do appendIfUnique found (view.GetNode j).reference
+	)
+	found
+)
+
+-- the material named exactly so, in the scene or in a Slate view; undefined when there is none
+fn AlecCreate_findMaterial name =
+(
+	local found = for m in (for s in sceneMaterials collect s) + AlecCreate_viewMaterials() where m.name == name collect m
+	if found.count == 0 then undefined else found[1]
+)
+
+-- the preset's material: the one of that name already there, else a new VRayMtl with the preset's values
+fn AlecCreate_preset name =
+(
+	local found = AlecCreate_findMaterial name
+	if found != undefined then found
+	else
+	(
+		local values = (for p in AlecCreate_presets() where p[1] == name collect p[2])[1]
+		local item = VRayMtl name:name
+		for i = 1 to values.count by 2 do setProperty item values[i] values[i + 1]
+		item
+	)
+)
+
+
+-- a preset already in the active Slate view is selected there instead of getting a second node; true when it was
+fn AlecCreate_selectPreset name =
+(
+	local view = AlecCreate_activeView()
+	local found = AlecCreate_findMaterial name
+	local there = found != undefined and view.GetNodeByRef found != undefined
+	if there do view.SetSelectedNodes #(found)
+	there
+)
+
+-- the preset's node goes at spot, or next to the selection when it is undefined, as one undo step
+fn AlecCreate_presetToSme name spot =
+(
+	local view = AlecCreate_activeView()
+	local pos = if spot == undefined then AlecCreate_nodePosition view (view.GetSelectedNodes()) else spot
+	undo "Create Material" on AlecCreate_placeNode view (AlecCreate_preset name) pos
+	displayTempPrompt ("Create: " + name) 3000
+)
+
+-- the Slate view Alt+click shows item in: the active view when it has the item, else another view that has it, else the view "Alec Tools"
+-- (made once, found by name after) with a new node for it; its index
+fn AlecCreate_slateView item =
+(
+	local found = for i = 1 to sme.GetNumViews() where (sme.GetView i).GetNodeByRef item != undefined collect i
+	if findItem found sme.activeView > 0 then sme.activeView
+	else if found.count > 0 then found[1]
+	else
+	(
+		local index = sme.GetViewByName "Alec Tools"
+		if index == 0 do index = sme.CreateView "Alec Tools"
+		local view = sme.GetView index
+		AlecCreate_placeNode view item (AlecCreate_nodePosition view #())
+		index
+	)
+)
+
+-- Alt+click over a viewport: Slate opens (or comes to the front) on the view that shows item, its node selected and zoomed to
+fn AlecCreate_showInSlate item =
+(
+	sme.Open()
+	local index = AlecCreate_slateView item
+	sme.activeView = index
+	local view = sme.GetView index
+	view.SetSelectedNodes #(item)
+	view.ZoomExtents type:#selected
+)
+
+-- the popup's columns: #(title, #(#(button text, what it does, class name), ...)). What it does: "preset", "material", "files" (VRayMtl from
+-- texture files), "map", "bitmaps" (a VRayBitmap per file), "swap". Over a viewport only the first two columns are shown
+fn AlecCreate_columns =
+(
+	#(
+		#("Presets", for p in AlecCreate_presets() collect #(p[1], "preset", "VRayMtl")),
+		#("Materials", #(#("VRayMtl", "material", "VRayMtl"), #("VRayMtl from files", "files", "VRayMtl"),
+			#("OpenPBR", "material", "OpenPBR_Material"), #("Multi/Sub", "material", "Multimaterial"))),
+		#("Maps", #(#("VRayBitmap", "bitmaps", "VRayBitmap"), #("VRayColor", "map", "VRayColor"), #("VRayNoiseTex", "map", "VRayNoiseTex"),
+			#("Noise", "map", "Noise"), #("Gradient Ramp", "map", "Gradient_Ramp"), #("Triplanar", "map", "VRayTriplanarTex"),
+			#("Multi/Sub map", "map", "VRayMultiSubTex"))),
+		#("Combine & utility", #(#("CompTex", "map", "VRayCompTex"), #("Mix", "map", "Mix"), #("Falloff", "map", "falloff"),
+			#("Color Correction", "map", "Color_Correction"), #("NormalMap", "map", "VRayNormalMap"), #("Color2Bump", "map", "VRayColor2Bump"),
+			#("Dirt", "map", "VRayDirt"), #("EdgesTex", "map", "VRayEdgesTex"), #("Swap order", "swap", "")))
+	)
+)
+
+-- "material" or "map": which class list a button's class is in
+fn AlecCreate_kindOf what = if findItem #("preset", "material", "files") what > 0 then "material" else "map"

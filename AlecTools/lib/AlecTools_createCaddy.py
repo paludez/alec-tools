@@ -23,22 +23,22 @@ ROWS = [
         ("Z", "", "2 clicks: the Z axis runs along them (Alt+Z: measure)", lambda: rt.AlecTools_createPickAxis(3)),
     ]),
 ]
-AUTO_CHIP = ("A", "auto", "Before the origin: the base on the face under the mouse", lambda: rt.AlecTools_createToggleAutoGrid())
+AUTO_CHIP = ("A", "Auto","Before the origin: the base on the face under the mouse", lambda: rt.AlecTools_createToggleAutoGrid())
 # the UCS, shared by the create tools and Polyline (lib/ucs/planeUcs.ms): (key, text, AlecTools_ucsKind, tip)
 UCS_KINDS = [
-    ("R", "world", "world", "The UCS back to World"),
-    ("F", "face", "face", "The UCS on a face: click it"),
-    ("D", "3 points", "three", "The UCS from 3 clicks: the origin, X, a point of the plane"),
+    ("R", "World", "world", "The UCS back to World"),
+    ("F", "Face", "face", "The UCS on a face: click it"),
+    ("D", "3 points", "three","The UCS from 3 clicks: the origin, X, a point of the plane"),
 ]
 # the drawing plane in the UCS: (text, AlecTools_ucsPlane)
 PLANE_KINDS = [("Top", "top"), ("Front", "front"), ("Left", "left")]
 PLANE_TIP = "The drawing plane in the UCS, as Max's views: Top its XY, Front its XZ, Left its YZ. The UCS stays."
 ORIGIN_CHIPS = [
-    ("Q", "move", "After the origin: click the new origin", lambda: rt.AlecTools_createMoveA()),
-    ("M", "mid", "2 clicks: the origin in the middle of them", lambda: rt.AlecTools_createPickMid()),
-    ("I", "intersect", "4 clicks, 2 lines: the origin where they cross", lambda: rt.AlecTools_createPickCross()),
+    ("Q", "Move", "After the origin: click the new origin", lambda: rt.AlecTools_createMoveA()),
+    ("M", "Mid", "2 clicks: the origin in the middle of them", lambda: rt.AlecTools_createPickMid()),
+    ("I", "Intersect","4 clicks, 2 lines: the origin where they cross", lambda: rt.AlecTools_createPickCross()),
 ]
-DIAMETER_CHIP = ("O", "diameter", "The size box is the diameter (D) instead of the radius (R)",
+DIAMETER_CHIP = ("O", "Diameter","The size box is the diameter (D) instead of the radius (R)",
                  lambda: rt.AlecTools_createToggleDiameter())
 # a round shape's base modes: (chip, MAXScript name, tip); T cycles them
 BASE_MODES = [
@@ -48,9 +48,10 @@ BASE_MODES = [
     ("TTR", "ttr", "Tangent to 2 lines (an edge, a straight spline segment, or 2 clicks); the radius from the mouse or typed"),
     ("TTT", "ttt", "Tangent to 3 lines (an edge, a straight spline segment, or 2 clicks)"),
 ]
-TOGGLE_CALLS = {"W": lambda: rt.AlecTools_createToggleEven(), "H": lambda: rt.AlecTools_createToggleHalf(),
-                "T": lambda: rt.AlecTools_createToggleCenter()}
-NEW_CHIP = ("N", "new", "Defined: make it and start a new one", lambda: rt.AlecTools_createAndNext())
+# the toggles every type may have: key -> (MAXScript function that flips it, MAXScript global it is lit from, None: lit elsewhere)
+SHARED_TOGGLES = {"W": ("AlecTools_createToggleEven", "AlecTools_createEven"), "H": ("AlecTools_createToggleHalf", "AlecTools_createHalf"),
+                  "T": ("AlecTools_createToggleCenter", None)}
+NEW_CHIP = ("N", "New","Defined: make it and start a new one", lambda: rt.AlecTools_createAndNext())
 # Ctrl keys handed to Max (the caddy holds the keyboard from one object to the next)
 UNDO_COMMANDS = {QtCore.Qt.Key_Z: "max undo", QtCore.Qt.Key_Y: "max redo"}
 VK_TAB = 0x09
@@ -91,30 +92,9 @@ def help_text(own):
     ])
 
 
-# a chip of a row (the look of add_choice, as in BBox): its text with the key in bold caps; lit by show_state, not by the click
-class Chip(QtWidgets.QPushButton):
-    def __init__(self, key, text):
-        super().__init__()
-        self.setCheckable(True)
-        self.setFocusPolicy(QtCore.Qt.NoFocus)
-        self.label = QtWidgets.QLabel("{} <b>{}</b>".format(text, key) if text else "<b>{}</b>".format(key))
-        self.label.setAttribute(QtCore.Qt.WA_TransparentForMouseEvents)
-        self.label.setAlignment(QtCore.Qt.AlignCenter)
-        layout = QtWidgets.QHBoxLayout(self)
-        layout.setContentsMargins(7, 2, 7, 2)
-        layout.addWidget(self.label)
-        self.setMinimumSize(self.label.sizeHint() + QtCore.QSize(14, 4))
-        self.shown = None
-
-    # called on every mouse move: the style is set only when the state changes
-    def display(self, on, enabled):
-        if (on, enabled) == self.shown:
-            return
-        self.shown = (on, enabled)
-        AlecTools_caddy.set_quietly(self, self.setChecked, on)
-        self.setEnabled(enabled)
-        key = "disabled" if not enabled else "value" if on else "text"
-        self.label.setStyleSheet("color: {};".format(AlecTools_caddy.COLORS[key]))
+# a row's label with its key (Type E), as a chip shows it
+def key_label(text, key):
+    return QtWidgets.QLabel(AlecTools_caddy.key_text(text, key, AlecTools_caddy.COLORS["accent"]))
 
 
 # which UCS and plane buttons are lit: {AlecTools_ucsKind or AlecTools_ucsPlane: bool}; picking: the UCS pick running ("face",
@@ -174,7 +154,6 @@ class CreateCaddy(AlecTools_caddy.Caddy):
     KEY_TOGGLES = True
     # set by a subclass
     SECTION = ""
-    TITLE = ""
     # the tool's types, and the one this caddy is of
     TYPES = []
     TYPE = ""
@@ -193,6 +172,8 @@ class CreateCaddy(AlecTools_caddy.Caddy):
     MEASURE_AXES = 3
     # its toggle chips: (key, text, tip)
     TOGGLES = []
+    # a type's own toggles, as SHARED_TOGGLES
+    OWN_TOGGLES = {}
     # a round shape: the Base row (T cycles it) and the O chip (the first size box is R or D)
     DIAMETER = False
     # the size box that takes the keys at the height step, and once the object is defined (None: they stay where they are)
@@ -212,7 +193,8 @@ class CreateCaddy(AlecTools_caddy.Caddy):
         # another type's caddy takes its place: closing does not end the tool
         self.replaced = False
         self.OWN_KEYS = "XYZAFDRBCVQMIENT" + "".join(t[0] for t in self.toggle_chips())
-        super().__init__(self.SECTION, self.TITLE, "", "", buttons=False)
+        super().__init__(self.SECTION, "Create - " + self.TYPE, "OK (Enter): the next step; once defined, make it and end",
+                         "Cancel (Esc)")
 
     # a text box; only the caddy moves the focus
     def field(self, i, pattern):
@@ -240,18 +222,17 @@ class CreateCaddy(AlecTools_caddy.Caddy):
         row.addWidget(QtWidgets.QLabel(suffix))
         self.add_row(label, row)
 
+    # a row of chips: (key, text, tip, call); a key of one letter is a shortcut, a longer one (Box, Top) is the chip's name only.
+    # Lit by show_state, not by the click
     def chip_row(self, label, items):
-        grid = QtWidgets.QGridLayout()
-        grid.setSpacing(AlecTools_caddy.CHIP_GAP)
-        for i, (key, text, tip, call) in enumerate(items):
-            b = Chip(key, text)
-            b.setToolTip(tip)
-            b.clicked.connect(lambda c, call=call: self.run(call))
-            grid.addWidget(b, 0, i)
+        buttons = []
+        for key, text, tip, call in items:
+            b = AlecTools_caddy.KeyChip([text or key], key if len(key) == 1 else "", tip, lambda call=call: self.run(call),
+                                        checkable=True)
+            buttons.append(b)
             self.chips[key] = b
             self.calls[key] = call
-        self.add_row(label, grid)
-        return grid
+        self.add_row(label, AlecTools_caddy.chip_grid(buttons, len(buttons)))
 
     # the UCS row (A, R, F, D) and the Plane row (Top, Front, Left)
     def ucs_rows(self):
@@ -269,10 +250,10 @@ class CreateCaddy(AlecTools_caddy.Caddy):
         return getattr(rt, self.SEGS_GLOBAL)
 
     def build(self):
-        self.chip_row("Type <b>E</b>", [(name, "", "", lambda name=name: rt.AlecTools_createSetType(name)) for name in self.TYPES])
+        self.chip_row(key_label("Type", "E"), [(name, "", "", lambda name=name: rt.AlecTools_createSetType(name)) for name in self.TYPES])
         self.calls["E"] = lambda: rt.AlecTools_createNextType()
         if self.DIAMETER:
-            self.chip_row("Base <b>T</b>", [(chip, "", tip, lambda mode=mode: rt.AlecTools_createSetBase(rt.Name(mode)))
+            self.chip_row(key_label("Base", "T"), [(chip, "", tip, lambda mode=mode: rt.AlecTools_createSetBase(rt.Name(mode)))
                                             for chip, mode, tip in BASE_MODES])
             self.calls["T"] = lambda: rt.AlecTools_createNextBase()
         self.field_row("Size", self.SIZES, SIZE_TEXT, AlecTools_caddy.unit_suffix().strip())
@@ -296,20 +277,27 @@ class CreateCaddy(AlecTools_caddy.Caddy):
         self.show_state([0] * len(self.SIZES), "corner", "", 1, 1)
 
     def toggle_chips(self):
-        return [(key, text, tip, TOGGLE_CALLS[key]) for key, text, tip in self.TOGGLES] + ([DIAMETER_CHIP] if self.DIAMETER else [])
+        return [(key, text, tip, self.toggle_call(key)) for key, text, tip in self.TOGGLES] + ([DIAMETER_CHIP] if self.DIAMETER else [])
+
+    def all_toggles(self):
+        return {**SHARED_TOGGLES, **self.OWN_TOGGLES}
+
+    def toggle_call(self, key):
+        flip = self.all_toggles()[key][0]
+        return lambda: getattr(rt, flip)()
 
     def pivot_chips(self):
-        base = [] if self.FLAT else [("B", "base", "Pivot at the middle of the base", lambda: rt.AlecTools_createSetPivot(1))]
+        base = [] if self.FLAT else [("B", "Base", "Pivot at the middle of the base", lambda: rt.AlecTools_createSetPivot(1))]
         return base + [
-            ("C", "center", "Pivot at the middle", lambda: rt.AlecTools_createSetPivot(1 if self.FLAT else 2)),
-            ("V", "pick", "Click one of the pivot places", lambda: rt.AlecTools_createSetPivot(3)),
+            ("C", "Center", "Pivot at the middle", lambda: rt.AlecTools_createSetPivot(1 if self.FLAT else 2)),
+            ("V", "Pick","Click one of the pivot places", lambda: rt.AlecTools_createSetPivot(3)),
         ]
 
     # from the tool: live sizes as grey text, the chips in use lit, what does not apply yet greyed
     # (sub: the pick running, axis: its axis 1-3, pivot: 1 base, 2 center, 3 picked)
     def show_state(self, values, step, sub, axis, pivot):
         for line, value in zip(self.lines[:len(self.SIZES)], list(values)):
-            line.setPlaceholderText("{:g}".format(round(value, 3)))
+            AlecTools_caddy.show_live(line, value)
         for field, name in ((self.HEIGHT_FIELD, "height"), (self.DEFINED_FIELD, "defined")):
             if step == name and self.step != name and field is not None:
                 self.go_to(field)
@@ -321,9 +309,12 @@ class CreateCaddy(AlecTools_caddy.Caddy):
         base = str(rt.AlecTools_createOptions.baseMode).lstrip("#").lower()
         lit = {"A": bool(rt.AlecTools_createOptions.autoGrid),
                "Q": sub == "movea", "M": sub == "mid", "I": sub == "cross", "T": centered, "O": diameter,
-               "W": bool(rt.AlecTools_createEven), "H": bool(rt.AlecTools_createHalf), "N": False,
+               "N": False,
                "B": pivot == 1 and sub != "pivot", "C": pivot == (1 if self.FLAT else 2) and sub != "pivot",
                "V": sub == "pivot" or pivot == 3}
+        for key, (flip, flag) in self.all_toggles().items():
+            if flag is not None:
+                lit[key] = bool(getattr(rt, flag))
         for i, key in enumerate("XYZ"):
             lit[key] = sub == "axis" and axis == i + 1
         ucs = ucs_lit(sub if sub in ("face", "three") else "")
@@ -432,8 +423,7 @@ class CreateCaddy(AlecTools_caddy.Caddy):
         char = event.text().upper()
         plain = bool(char) and not (event.modifiers() & (QtCore.Qt.ControlModifier | QtCore.Qt.AltModifier))
         if event.key() in (QtCore.Qt.Key_Return, QtCore.Qt.Key_Enter):
-            self.settle()
-            rt.AlecTools_createEnter()
+            self.ok()
         elif event.key() == QtCore.Qt.Key_Tab:
             self.go_to(self.next_box(1))
         elif event.key() == QtCore.Qt.Key_Backtab:
@@ -497,6 +487,11 @@ class CreateCaddy(AlecTools_caddy.Caddy):
         rt.AlecTools_createRightClick()
         if rt.AlecTools_createRunning:
             rt.AlecTools_createShow()
+
+    # Enter or ✓: as Enter in the viewport
+    def ok(self):
+        self.settle()
+        rt.AlecTools_createEnter()
 
     # from the tool before it opens another type's caddy
     def let_go(self):

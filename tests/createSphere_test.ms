@@ -73,6 +73,28 @@ CS_s = AlecTools_createMake CS_frame [10, 0, 0]
 T_check "make: segments" (CS_s.segs == 12)
 delete CS_s
 AlecCreateSphere_segs = #(32)
+-- U: a quad sphere, 32 around = 8 a side: 6 * 64 quads, every vertex on the sphere, same bounds and pivot as the Sphere
+AlecCreateSphere_quad = true
+CS_s = AlecTools_createMake CS_frame [10, 0, 0]
+CS_bb = CS_bounds CS_s
+global CS_off = for v = 1 to polyop.getNumVerts CS_s where abs (distance (polyop.getVert CS_s v) [10, 20, 10] - 10) > 0.001 collect v
+T_check "quad: Editable Poly, 384 quads, all on the sphere" (classOf CS_s == Editable_Poly and polyop.getNumFaces CS_s == 384 and \
+	(for f = 1 to 384 where polyop.getFaceDeg CS_s f != 4 collect f).count == 0 and CS_off.count == 0)
+T_check "quad: around the center, one smoothing group" (T_near CS_bb[1] [0, 10, 0] and T_near CS_bb[2] [20, 30, 20] and \
+	T_near CS_s.pos [10, 20, 0] and polyop.getFaceSmoothGroup CS_s 1 == 1 and polyop.getFaceSmoothGroup CS_s 384 == 1)
+global CS_areas = for f = 1 to 384 collect polyop.getFaceArea CS_s f
+T_check "quad: faces of near equal size" (amax CS_areas < 2.0 * amin CS_areas)
+delete CS_s
+AlecTools_createHalf = true
+AlecCreateSphere_segs = #(12)
+CS_s = AlecTools_createMake CS_frame [10, 0, 0]
+CS_bb = CS_bounds CS_s
+T_check "quad half: 3 a side made 4, the top half, open" (polyop.getNumFaces CS_s == 48 and T_near CS_bb[1] [0, 10, 0] and \
+	T_near CS_bb[2] [20, 30, 10] and (polyop.getOpenEdges CS_s).numberSet == 16)
+delete CS_s
+AlecTools_createHalf = false
+AlecCreateSphere_segs = #(32)
+AlecCreateSphere_quad = false
 
 -- the flow: A, radius, defined at once; the hatched circle on the plane for every pivot
 AlecTools_createReset()
@@ -175,6 +197,10 @@ T_check "O: the box is the diameter, 14" (AlecTools_createTyped[1] == 14 and (CS
 CS_py "cs_key(QtCore.Qt.Key_O, 'o')"
 CS_py "cs_key(QtCore.Qt.Key_H, 'h')"
 T_check "H: half, its chip lit" (AlecTools_createHalf and (CS_py "rt.CS_value = cs_caddy().chips['H'].isChecked()") == true)
+CS_py "cs_key(QtCore.Qt.Key_U, 'u')"
+T_check "U: quad, its chip lit" (AlecCreateSphere_quad and (CS_py "rt.CS_value = cs_caddy().chips['U'].isChecked()") == true)
+CS_py "cs_key(QtCore.Qt.Key_U, 'u')"
+T_check "U again: off" (not AlecCreateSphere_quad)
 CS_py "cs_key(QtCore.Qt.Key_Escape, '')"
 T_check "Esc closes, no sphere" (AlecTools_caddyOpen == "" and AlecTools_createRunning == false and objects.count == CS_count)
 

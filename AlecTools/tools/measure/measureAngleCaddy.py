@@ -33,7 +33,7 @@ class MeasureAngleCaddy(AlecTools_caddy.Caddy):
     ENTER_WATCH = True
 
     def __init__(self):
-        super().__init__("MeasureAngle", "Measure Angle", "OK: end the measurement", "Cancel")
+        super().__init__("MeasureAngle", "Measure - Angle","OK: end the measurement", "Cancel")
 
     def build(self):
         saved = rt.execute('AlecTools_recallSettings "MeasureAngle" #({}, {})'.format(*DEFAULT))

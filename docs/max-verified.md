@@ -9,6 +9,7 @@ Facts checked in Max 2027, one file per area. Read only the file you need. Add o
 - [Splines](verified/splines.md)
 - [Text shapes](verified/text-shapes.md)
 - [Building a poly](verified/poly-build.md)
+- [TurboSmooth](verified/turbosmooth.md)
 - [Custom attributes, save and merge](verified/custom-attributes.md)
 - [Viewport tools and picks](verified/viewport-picks.md)
 - [Nodes, bounds and rays](verified/nodes.md)

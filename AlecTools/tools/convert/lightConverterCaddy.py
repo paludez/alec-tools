@@ -29,7 +29,7 @@ HELP = "\n".join([
 
 class LightCaddy(AlecTools_caddy.Caddy):
     def __init__(self):
-        super().__init__("LightConverter", "Light Converter", "OK: convert the lights", "Cancel")
+        super().__init__("LightConverter", "Convert - Lights","OK: convert the lights", "Cancel")
 
     def build(self):
         s = rt.AlecLightConverter_lastSettings()

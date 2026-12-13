@@ -1,10 +1,16 @@
 """Alec Tools toolbar fields: the rows of X / Y / Z boxes (Move, Rotate, Scale, Size) with their ladder drag and right click reset,
-used by the toolbar (AlecToolbar.py) and the Transform Popup caddy (transformPopup.py). Their logic is in tools/transform/transformFields.ms."""
+used by the toolbar (AlecToolbar.py) and the Transform Popup caddy (transformPopup.py). Their logic is in tools/transform/transformFields.ms.
+
+A toolbar field module offers FIELDS, SCRIPT, OUTSIDE_TOOLBAR, make, reset_fields and refresh_fields (see AlecToolbar.FIELD_MODULES)."""
 
 from pymxs import runtime as rt
 from PySide6 import QtCore, QtGui, QtWidgets
 
 import AlecTools_caddy
+
+SCRIPT = "tools/transform/transformFields.ms"  # fileIn'd by the toolbar when one of FIELDS is on it
+OUTSIDE_TOOLBAR = True  # also in the Transform Popup caddy: refreshed from the main window
+TITLE_HEIGHT = 12  # pixels under the toolbar's entries for the group titles (the toolbar's layout ignores a bottom margin)
 
 # entries that are rows of X/Y/Z fields, not macro buttons; their logic is in tools/transform/transformFields.ms. "get" gives the shown
 # values (undefined: the row is off); a World row has "set" (goes to the values), a Local row "move" (moves or turns by them)
@@ -280,6 +286,13 @@ class TransformFields(QtWidgets.QWidget):
             box.show_value(v)
             if value is None:
                 box.clear()
+
+
+# a toolbar entry's row
+def make(name, config):
+    fields = TransformFields(name, config)
+    fields.setContentsMargins(0, 0, 0, TITLE_HEIGHT)
+    return fields
 
 
 # every row of fields under a widget: the toolbar's and the Transform Popup caddy's

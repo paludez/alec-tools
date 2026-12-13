@@ -50,7 +50,7 @@ class OverlaySettingsCaddy(AlecTools_caddy.Caddy):
     def __init__(self):
         self.old = int(rt.AlecTools_labelOutline)
         self.kept = False
-        super().__init__(SECTION, SECTION, "Keep the changes", "Put the old values back")
+        super().__init__(SECTION, "Settings - Overlays", "Keep the changes", "Put the old values back")
 
     def build(self):
         self.add_reset("Back to the defaults", lambda: self.set_outline(OUTLINE_DEFAULT))

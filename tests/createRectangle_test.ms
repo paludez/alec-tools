@@ -41,7 +41,8 @@ def cr_icon():
     macro = open(rt.AlecTools_path('macros/Alec Tools-CreateRectangle.mcr')).read()
     rt.CR_value = QtCore.QFile.exists(re.search(r'iconName:\x22([^\x22]+)\x22', macro).group(1))
 
-# a toolbar saved while the one-type macros were defaults: they go, the rest stays
+# a toolbar saved while the one-type macros were defaults (and before named groups): they go, the rest stays, each run between
+# separators a group named after its buttons
 def cr_toolbar():
     path = os.path.join(tempfile.gettempdir(), 'cr_toolbar.json')
     known = AlecToolbar.default_names() + ['CreateRectangle', 'CreateSphere']
@@ -50,7 +51,7 @@ def cr_toolbar():
     real = AlecToolbar.config_file
     AlecToolbar.config_file = lambda: path
     try:
-        rt.CR_value = AlecToolbar.load_config()['buttons'] == ['CreateBox', '|', 'Scale']
+        rt.CR_value = AlecToolbar.load_config()['buttons'] == [AlecToolbar.group('Create'), 'CreateBox', AlecToolbar.group('Scale'), 'Scale']
     finally:
         AlecToolbar.config_file = real
         os.remove(path)

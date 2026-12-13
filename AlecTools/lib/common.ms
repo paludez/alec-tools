@@ -116,6 +116,9 @@ fn AlecTools_closeIfOpen section =
 	isOpen
 )
 
+-- shows on the toolbar which caddy's button is pressed, after the Transform Bar's mode changed with its caddy open
+fn AlecTools_refreshToolbar = (python.import "AlecTools_caddy").refresh_toolbar()
+
 -- How a macro starts its tool. A macro is compiled before its tool file is loaded, so the call into the file goes through execute.
 
 -- loads tools/<file> and runs call, a line of MAXScript that calls a function of that file

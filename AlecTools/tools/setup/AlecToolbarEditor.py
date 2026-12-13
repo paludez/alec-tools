@@ -8,12 +8,11 @@ from PySide6 import QtCore, QtGui, QtWidgets
 from qtmax import GetQMaxMainWindow
 
 import AlecToolbar
-import AlecToolbarFields
 import AlecTools_caddy
 
 EDITOR_NAME = "Toolbar Editor"
 
-SEPARATOR_TEXT = "──── separator ────"
+GROUP_TEXT = "──── {} ────"  # a group's title row in the toolbar lists
 
 # the lists in the look of the caddies' boxes
 STYLE = """
@@ -37,9 +36,12 @@ class ColorButton(QtWidgets.QPushButton):
         self.set_color(color)
         self.clicked.connect(self.pick)
 
+    # "": no color (a group background left off)
     def set_color(self, color):
         self.color = color
-        self.setStyleSheet("background: {}; border: 1px solid {}; border-radius: 3px;".format(color, AlecTools_caddy.COLORS["border"]))
+        self.setText("" if color else "None")
+        self.setStyleSheet("background: {}; border: 1px solid {}; border-radius: 3px;".format(
+            color or "transparent", AlecTools_caddy.COLORS["border"]))
 
     def pick_live(self, color):
         self.set_color(color)
@@ -47,7 +49,7 @@ class ColorButton(QtWidgets.QPushButton):
 
     def pick(self):
         start = self.color
-        dialog = QtWidgets.QColorDialog(QtGui.QColor(start), self)
+        dialog = QtWidgets.QColorDialog(QtGui.QColor(start or "#000000"), self)
         dialog.currentColorChanged.connect(lambda c: self.pick_live(c.name()))
         if not dialog.exec():
             self.pick_live(start)
@@ -60,12 +62,12 @@ class Editor(AlecTools_caddy.Caddy):
     dialog_open = False
 
     def __init__(self):
-        super().__init__(EDITOR_NAME, "Alec Tools Settings","Keep the changes", "Put the saved toolbar back")
+        super().__init__(EDITOR_NAME, "Settings - Alec Tools", "Keep the changes", "Put the saved toolbar back")
 
     def build(self):
         self.setStyleSheet(self.styleSheet() + STYLE)
         self.info = AlecToolbar.macro_info()
-        self.info.update({name: (spec["title"], None) for name, spec in AlecToolbarFields.FIELDS.items()})
+        self.info.update({name: (title, None) for name, title in AlecToolbar.FIELD_TITLES.items()})
         self.info.update({name: (spec["title"], None) for name, spec in AlecToolbar.MENUS.items()})
         self.saved = AlecToolbar.load_config()
 
@@ -73,22 +75,23 @@ class Editor(AlecTools_caddy.Caddy):
         self.macros.itemDoubleClicked.connect(lambda item: self.add())
         for name in sorted(self.info, key=lambda n: self.info[n][0].lower()):
             self.macros.addItem(self.item(name))
-        # the left part and the right end of the toolbar; a row drags between them. Add, Remove, Separator, Up and Down
-        # work on the one clicked last
+        # the toolbar's entries; Add, Remove, Group, Up and Down work on the selected row. A group's title row with its box
+        # checked selects, drags and moves with its buttons
         self.toolbar = QtWidgets.QListWidget()
-        self.right = QtWidgets.QListWidget()
-        self.active = self.toolbar
-        for lst in (self.toolbar, self.right):
-            lst.setDragDropMode(QtWidgets.QAbstractItemView.DragDrop)
-            lst.setDefaultDropAction(QtCore.Qt.MoveAction)
-            lst.itemPressed.connect(lambda item, l=lst: setattr(self, "active", l))
-            lst.itemDoubleClicked.connect(lambda item: self.remove())
-        for lst in (self.macros, self.toolbar, self.right):
+        self.toolbar.setDragDropMode(QtWidgets.QAbstractItemView.InternalMove)
+        self.toolbar.setSelectionMode(QtWidgets.QAbstractItemView.ExtendedSelection)
+        # pressed starts a drag with the group; clicked again after the release, which selects only the row pressed
+        self.toolbar.itemPressed.connect(self.pressed)
+        self.toolbar.itemClicked.connect(self.pressed)
+        self.toolbar.currentItemChanged.connect(lambda *args: self.show_group())
+        self.toolbar.itemChanged.connect(self.header_changed)
+        self.toolbar.itemDoubleClicked.connect(lambda item: self.remove())
+        for lst in (self.macros, self.toolbar):
             lst.setMinimumSize(230, 300)
 
         middle = QtWidgets.QVBoxLayout()
         middle.addStretch()
-        for text, slot in (("Add →", self.add), ("← Remove", self.remove), ("Separator", self.add_separator),
+        for text, slot in (("Add →", self.add), ("← Remove", self.remove), ("Group", self.add_group),
                            ("Up", lambda: self.move_item(-1)), ("Down", lambda: self.move_item(1))):
             middle.addWidget(self.chip(text, slot))
         middle.addStretch()
@@ -97,7 +100,6 @@ class Editor(AlecTools_caddy.Caddy):
         lists.addLayout(self.titled("Macros (double click adds)", self.macros))
         lists.addLayout(middle)
         lists.addLayout(self.titled("Toolbar (drag to reorder, double click removes)", self.toolbar))
-        lists.addLayout(self.titled("Right end (drag rows between the two)", self.right))
         self.body.insertLayout(0, lists)
 
         # the looks show on the toolbar as they change, like Apply; OK keeps them, Cancel puts the saved ones back
@@ -111,6 +113,23 @@ class Editor(AlecTools_caddy.Caddy):
         self.local_color = self.color("Local icon color")
         self.snap_size = self.spin("Snap mark size", 6, 40, None)
         self.snap_color = self.color("Snap mark color")
+        self.group_background = self.color("Background of every group", clearable=True)
+        # the name, background and centering of the group whose title row is selected
+        self.group_name = QtWidgets.QLineEdit()
+        self.group_name.editingFinished.connect(self.group_edited)
+        self.group_color = ColorButton("")
+        self.group_color.changed.connect(self.group_edited)
+        self.group_none = self.none_chip(self.group_color)
+        self.group_center = AlecTools_caddy.switch("Center", False)
+        self.group_center.setToolTip("Keep this group in the middle of the toolbar, the other groups packed on both sides "
+                                     "of it. One group at a time")
+        self.group_center.clicked.connect(lambda checked: self.group_edited())
+        row = QtWidgets.QHBoxLayout()
+        row.addWidget(self.group_name)
+        row.addWidget(self.group_color)
+        row.addWidget(self.group_none)
+        row.addWidget(self.group_center)
+        self.add_row("Selected group", row)
         self.show_help = self.add_toggle("Mini help on the tools' caddies", "Show", True, lambda: None)
         self.map_folders = QtWidgets.QListWidget()
         self.map_folders.setDragDropMode(QtWidgets.QAbstractItemView.InternalMove)
@@ -134,17 +153,24 @@ class Editor(AlecTools_caddy.Caddy):
         b.clicked.connect(lambda checked=False: slot())
         return b
 
+    # a None button that takes a color button's color off
+    def none_chip(self, button):
+        return self.chip("None", lambda: button.pick_live(""))
+
     def titled(self, title, widget):
         box = QtWidgets.QVBoxLayout()
         box.addWidget(QtWidgets.QLabel(title))
         box.addWidget(widget)
         return box
 
-    def color(self, label):
+    # clearable: a None button takes the color off
+    def color(self, label, clearable=False):
         button = ColorButton("#000000")
         button.changed.connect(self.apply)
         row = QtWidgets.QHBoxLayout()
         row.addWidget(button)
+        if clearable:
+            row.addWidget(self.none_chip(button))
         row.addStretch()
         self.add_row(label, row)
         return button
@@ -166,22 +192,35 @@ class Editor(AlecTools_caddy.Caddy):
             return
         super().clicked_away()
 
-    # a list row for a macro (its text and icon) or a separator; the macro name is kept in the item's data
+    # a list row for a macro (its text and icon) or a group's title row (checked: moves with its buttons); the macro name
+    # or the group header is kept in the item's data
     def item(self, name):
-        if name == AlecToolbar.SEPARATOR:
-            it = QtWidgets.QListWidgetItem(SEPARATOR_TEXT)
-        else:
-            text, icon = self.info.get(name, (name, None))
-            it = QtWidgets.QListWidgetItem(QtGui.QIcon(icon) if icon else QtGui.QIcon(), text)
+        if AlecToolbar.is_group(name):
+            it = QtWidgets.QListWidgetItem()
+            font = it.font()
+            font.setBold(True)
+            it.setFont(font)
+            it.setCheckState(QtCore.Qt.Checked)
+            self.set_header(it, name)
+            return it
+        text, icon = self.info.get(name, (name, None))
+        it = QtWidgets.QListWidgetItem(QtGui.QIcon(icon) if icon else QtGui.QIcon(), text)
         it.setData(QtCore.Qt.UserRole, name)
         return it
 
+    # a title row's header, text and color swatch
+    def set_header(self, it, header):
+        it.setData(QtCore.Qt.UserRole, header)
+        it.setText(GROUP_TEXT.format(header["group"] + (" (center)" if header.get("center") else "")))
+        swatch = QtGui.QPixmap(12, 12)
+        swatch.fill(QtGui.QColor(header["color"] or "transparent"))
+        it.setIcon(QtGui.QIcon(swatch))
+
     def fill(self, config):
-        for lst, key in ((self.toolbar, "buttons"), (self.right, "right")):
-            lst.clear()
-            for name in config[key]:
-                if name == AlecToolbar.SEPARATOR or name in self.info:
-                    lst.addItem(self.item(name))
+        self.toolbar.clear()
+        for name in config["buttons"]:
+            if AlecToolbar.is_group(name) or name in self.info:
+                self.toolbar.addItem(self.item(name))
         self.mark_size.show_value(config["markSize"])
         self.mark_color.set_color(config["markColor"])
         self.sep_color.set_color(config["separatorColor"])
@@ -192,6 +231,8 @@ class Editor(AlecTools_caddy.Caddy):
         self.local_color.set_color(config["localColor"])
         self.snap_size.show_value(config["snapSize"])
         self.snap_color.set_color(config["snapColor"])
+        self.group_background.set_color(config["groupBackground"])
+        self.show_group()
         self.show_help.setChecked(config["showHelp"])
         self.map_folders.clear()
         self.map_folders.addItems(config["mapFolders"])
@@ -199,7 +240,6 @@ class Editor(AlecTools_caddy.Caddy):
     def config(self):
         return {
             "buttons": [self.toolbar.item(i).data(QtCore.Qt.UserRole) for i in range(self.toolbar.count())],
-            "right": [self.right.item(i).data(QtCore.Qt.UserRole) for i in range(self.right.count())],
             "markSize": int(self.mark_size.value),
             "markColor": self.mark_color.color,
             "separatorColor": self.sep_color.color,
@@ -212,7 +252,75 @@ class Editor(AlecTools_caddy.Caddy):
             "snapColor": self.snap_color.color,
             "showHelp": self.show_help.isChecked(),
             "mapFolders": [self.map_folders.item(i).text() for i in range(self.map_folders.count())],
+            "groupBackground": self.group_background.color,
         }
+
+    # groups
+
+    def is_header(self, it):
+        return it is not None and AlecToolbar.is_group(it.data(QtCore.Qt.UserRole))
+
+    def moves_group(self, it):
+        return self.is_header(it) and it.checkState() == QtCore.Qt.Checked
+
+    # the selected title row, or None
+    def current_header(self):
+        it = self.toolbar.currentItem()
+        return it if self.is_header(it) else None
+
+    def headers(self):
+        return [self.toolbar.item(i) for i in range(self.toolbar.count()) if self.is_header(self.toolbar.item(i))]
+
+    # the rows from a group's title row up to the next one
+    def group_rows(self, row):
+        end = row + 1
+        while end < self.toolbar.count() and not self.is_header(self.toolbar.item(end)):
+            end += 1
+        return range(row, end)
+
+    # a checked title row selects its buttons too, so a drag takes them along
+    def select_group(self, it):
+        self.toolbar.clearSelection()
+        row = self.toolbar.row(it)
+        for r in self.group_rows(row) if self.moves_group(it) else [row]:
+            self.toolbar.item(r).setSelected(True)
+
+    def pressed(self, it):
+        if self.is_header(it):
+            self.select_group(it)
+        self.show_group()
+
+    # the box of a title row checked or cleared while it is the selected row
+    def header_changed(self, it):
+        if self.is_header(it) and self.toolbar.currentItem() is it:
+            self.select_group(it)
+
+    # the group boxes show the selected group, and are off when no title row is selected
+    def show_group(self):
+        it = self.current_header()
+        for widget in (self.group_name, self.group_color, self.group_none, self.group_center):
+            widget.setEnabled(it is not None)
+        header = it.data(QtCore.Qt.UserRole) if it else AlecToolbar.group("")
+        self.group_name.setText(header["group"])
+        self.group_color.set_color(header["color"])
+        self.group_center.setChecked(bool(header.get("center")))
+
+    # also on the name box losing focus, so only a real change while the editor is open rebuilds the toolbar.
+    # A group set to the center takes it from the one that had it
+    def group_edited(self):
+        it = self.current_header()
+        header = AlecToolbar.group(self.group_name.text().strip(), self.group_color.color, self.group_center.isChecked())
+        if it is None or not self.isVisible() or it.data(QtCore.Qt.UserRole) == header:
+            return
+        if header["center"]:
+            for other in [h for h in self.headers() if h is not it and h.data(QtCore.Qt.UserRole).get("center")]:
+                self.set_header(other, dict(other.data(QtCore.Qt.UserRole), center=False))
+        self.set_header(it, header)
+        self.apply()
+
+    def add_group(self):
+        self.insert(AlecToolbar.group())
+        self.show_group()
 
     def add_map_folder(self):
         self.dialog_open = True
@@ -230,7 +338,7 @@ class Editor(AlecTools_caddy.Caddy):
 
     # a new row goes after the selected one, or at the end
     def insert(self, name):
-        lst = self.active
+        lst = self.toolbar
         row = lst.currentRow() + 1 if lst.currentRow() >= 0 else lst.count()
         lst.insertItem(row, self.item(name))
         lst.setCurrentRow(row)
@@ -240,20 +348,37 @@ class Editor(AlecTools_caddy.Caddy):
         if it:
             self.insert(it.data(QtCore.Qt.UserRole))
 
-    def add_separator(self):
-        self.insert(AlecToolbar.SEPARATOR)
-
     def remove(self):
-        row = self.active.currentRow()
+        row = self.toolbar.currentRow()
         if row >= 0:
-            self.active.takeItem(row)
+            self.toolbar.takeItem(row)
+        self.show_group()
 
+    # Up and Down: a checked title row moves its group past the group before or after it, any other row moves one place
     def move_item(self, step):
-        lst = self.active
+        lst = self.toolbar
         row = lst.currentRow()
-        if 0 <= row + step < lst.count() and row >= 0:
+        if row < 0:
+            return
+        if self.moves_group(lst.item(row)):
+            self.move_group(row, step)
+        elif 0 <= row + step < lst.count():
             lst.insertItem(row + step, lst.takeItem(row))
             lst.setCurrentRow(row + step)
+
+    def move_group(self, row, step):
+        lst = self.toolbar
+        starts = [i for i in range(lst.count()) if i == 0 or self.is_header(lst.item(i))] + [lst.count()]
+        k = starts.index(row)
+        if (step < 0 and k == 0) or (step > 0 and k + 2 >= len(starts)):
+            return
+        # the later of the two groups is taken out and put back in front of the earlier one
+        first, second, end = (starts[k - 1], row, starts[k + 1]) if step < 0 else (row, starts[k + 1], starts[k + 2])
+        items = [lst.takeItem(second) for _ in range(end - second)]
+        for i, it in enumerate(items):
+            lst.insertItem(first + i, it)
+        lst.setCurrentRow(first if step < 0 else first + len(items))
+        self.select_group(lst.currentItem())
 
     def apply(self):
         AlecToolbar.create(self.config())

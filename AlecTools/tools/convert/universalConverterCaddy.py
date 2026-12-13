@@ -33,7 +33,7 @@ HELP = "\n".join([
 
 class ConverterCaddy(AlecTools_caddy.Caddy):
     def __init__(self):
-        super().__init__("UniversalConverter", "Universal Converter", "OK: convert the materials", "Cancel")
+        super().__init__("UniversalConverter", "Convert - Materials","OK: convert the materials", "Cancel")
 
     def build(self):
         s = rt.AlecUniversalConverter_lastSettings()

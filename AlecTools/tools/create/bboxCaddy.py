@@ -32,7 +32,7 @@ class BBoxCaddy(AlecTools_caddy.Caddy):
     KEY_TOGGLES = True
 
     def __init__(self):
-        super().__init__("BBox", "BBox", "OK: keep the cages", "Cancel")
+        super().__init__("BBox", "Create - BBox","OK: keep the cages", "Cancel")
 
     def build(self):
         s = rt.AlecBBox_active.settings

@@ -57,14 +57,6 @@ def chip(text, tip, slot, checkable=False):
     return b
 
 
-# text as rich text with key (its first place in it, any case) bold, underlined, in color
-def marked(text, key, color):
-    i = text.lower().find(key.lower())
-    n = len(key)
-    return '{}<span style="color: {}; font-weight: bold; text-decoration: underline;">{}</span>{}'.format(
-        text[:i], color, text[i:i + n], text[i + n:])
-
-
 # the point options as the tool's words have them (AlecTools_pt.words): (word, short name, menu name, menu group)
 def words():
     return [(str(w[0]), str(w[2]), str(w[3]), int(w[4])) for w in rt.AlecTools_pt.words]
@@ -73,47 +65,6 @@ def words():
 # a menu popped up above its button
 def popup_above(menu, button):
     menu.popup(button.mapToGlobal(QtCore.QPoint(0, -menu.sizeHint().height())))
-
-
-# a chip whose key letter (the first one in its text) is bold, underlined, colored; texts: all it may show (the
-# widest sets its size), the first shown
-class KeyChip(QtWidgets.QPushButton):
-    def __init__(self, texts, key, tip, slot, checkable=False):
-        super().__init__()
-        self.key = key
-        self.setToolTip(tip)
-        self.setFocusPolicy(QtCore.Qt.NoFocus)
-        self.setCheckable(checkable)
-        self.clicked.connect(lambda c: slot())
-        self.label = QtWidgets.QLabel("")
-        self.label.setAttribute(QtCore.Qt.WA_TransparentForMouseEvents)
-        self.label.setAlignment(QtCore.Qt.AlignCenter)
-        layout = QtWidgets.QHBoxLayout(self)
-        layout.setContentsMargins(7, 2, 7, 2)
-        layout.addWidget(self.label)
-        size = QtCore.QSize()
-        for text in texts:
-            self.set_text(text)
-            size = size.expandedTo(self.label.sizeHint())
-        self.setMinimumSize(size + QtCore.QSize(14, 4))
-        self.set_text(texts[0])
-        self.toggled.connect(lambda on: self.recolor())
-
-    def set_text(self, text):
-        self.text = text
-        self.recolor()
-
-    # the label as the button's own text would be: lit, plain, disabled; the key letter blue, black on a lit button
-    def recolor(self):
-        key = "disabled" if not self.isEnabled() else "value" if self.isChecked() else "text"
-        self.label.setStyleSheet("color: {};".format(AlecTools_caddy.COLORS[key]))
-        letter = "disabled" if not self.isEnabled() else "dark_text" if self.isChecked() else "accent"
-        self.label.setText(marked(self.text, self.key, AlecTools_caddy.COLORS[letter]))
-
-    def changeEvent(self, event):
-        super().changeEvent(event)
-        if event.type() == QtCore.QEvent.EnabledChange:
-            self.recolor()
 
 
 # the bar; a tool sets OPTIONS: (text, command letter sent to AlecTools_ptSend, tip, points it needs, its key or ""), HELP, the
@@ -155,7 +106,7 @@ class CommandBar(AlecTools_caddy.Caddy):
             run = lambda k=letter: self.command(k)
             if key:
                 self.keys[key] = run
-            self.options.append(KeyChip([text], key, tip, run) if key else chip(text, tip, run))
+            self.options.append(AlecTools_caddy.KeyChip([text], key, tip, run) if key else chip(text, tip, run))
         self.point_menu = QtWidgets.QMenu(self)
         group = None
         filters = None
@@ -184,6 +135,11 @@ class CommandBar(AlecTools_caddy.Caddy):
         line.addSpacing(6)
         line.addWidget(self.input, 1)
         line.addWidget(self.cursor)
+        icon = self.help_icon(self.HELP)
+        if icon is not None:
+            line.addWidget(icon)
+        line.addWidget(self.band_button("ok", "✓", self.OK_TIP, self.ok))
+        line.addWidget(self.band_button("cancel", "✕", self.CANCEL_TIP, self.cancel))
         self.body.addLayout(line)
 
         buttons = QtWidgets.QHBoxLayout()
@@ -192,7 +148,7 @@ class CommandBar(AlecTools_caddy.Caddy):
         for text, letter, tip in self.CHOICES:
             key = letter.upper()
             self.keys[key] = lambda k=letter: self.command(k)
-            self.choices.append(KeyChip([text], key, tip, self.keys[key], checkable=True))
+            self.choices.append(AlecTools_caddy.KeyChip([text], key, tip, self.keys[key], checkable=True))
             buttons.addWidget(self.choices[-1])
         if self.choices:
             buttons.addSpacing(12)
@@ -200,13 +156,13 @@ class CommandBar(AlecTools_caddy.Caddy):
         # MAXScript name: its button
         self.modes = {}
         for text, name, tip in MODES:
-            self.modes[name] = KeyChip([text], MODE_KEY, tip + "\nD: the next mode", lambda n=name: rt.AlecTools_ptSetMode(rt.Name(n)),
+            self.modes[name] = AlecTools_caddy.KeyChip([text], MODE_KEY, tip + "\nD: the next mode", lambda n=name: rt.AlecTools_ptSetMode(rt.Name(n)),
                                        checkable=True)
             buttons.addWidget(self.modes[name])
         buttons.addSpacing(12)
-        self.ortho = KeyChip(["Ortho"], HELD_KEY, "The mouse held to the drawing plane's X or Y, whichever is nearer (a snap wins). "
+        self.ortho = AlecTools_caddy.KeyChip(["Ortho"], HELD_KEY, "The mouse held to the drawing plane's X or Y, whichever is nearer (a snap wins). "
                              "R: Ortho, Polar, free in turn", lambda: rt.AlecTools_ptSetOrtho(self.ortho.isChecked()), checkable=True)
-        self.polar = KeyChip(["Polar"], HELD_KEY, "Near a multiple of the step the mouse clicks onto it: a dotted ray (a snap wins). "
+        self.polar = AlecTools_caddy.KeyChip(["Polar"], HELD_KEY, "Near a multiple of the step the mouse clicks onto it: a dotted ray (a snap wins). "
                              "R: Ortho, Polar, free in turn", lambda: rt.AlecTools_ptSetPolar(self.polar.isChecked()), checkable=True)
         self.keys[HELD_KEY] = lambda: rt.AlecTools_ptNextHeld()
         self.step = chip("", "The Polar step", self.open_steps)
@@ -221,26 +177,25 @@ class CommandBar(AlecTools_caddy.Caddy):
         for letter, text, kind, tip in AlecTools_createCaddy.UCS_KINDS:
             key = UCS_KEYS[kind]
             self.keys[key] = lambda k=key: self.command(k)
-            self.ucs[kind] = KeyChip([text.capitalize()], key, tip, self.keys[key], checkable=True)
+            self.ucs[kind] = AlecTools_caddy.KeyChip([text], key, tip, self.keys[key], checkable=True)
             buttons.addWidget(self.ucs[kind])
         buttons.addSpacing(12)
         self.keys[PLANE_KEY] = lambda: rt.AlecTools_ptNextPlane()
-        self.plane = KeyChip(["Plane " + text for text, kind in AlecTools_createCaddy.PLANE_KINDS], PLANE_KEY,
+        self.plane = AlecTools_caddy.KeyChip(["Plane " + text for text, kind in AlecTools_createCaddy.PLANE_KINDS], PLANE_KEY,
                              AlecTools_createCaddy.PLANE_TIP + "\nT or a click: Top, Front, Left in turn", self.keys[PLANE_KEY])
         buttons.addWidget(self.plane)
         self.show_ucs("")
-        buttons.addStretch()
+        buttons.addSpacing(12)
         self.words_button = chip("Words", "The words line under the bar: shown or hidden", self.toggle_words, checkable=True)
         buttons.addWidget(self.words_button)
-        icon = self.help_icon(self.HELP)
-        if icon is not None:
-            buttons.addWidget(icon)
-        buttons.addWidget(self.band_button("ok", "✓", self.OK_TIP, self.ok))
-        buttons.addWidget(self.band_button("cancel", "✕", self.CANCEL_TIP, self.cancel))
+        buttons.addStretch()
         self.body.addLayout(buttons)
 
+        # the words line: each option's typed word in blue, the rest of its name grey
         shown_words = [(short, word) for word, short, name, group in words() if group != FILTER_GROUP] + [(FILTER_SHORT, ".")]
-        self.words_line = QtWidgets.QLabel("   ".join(marked(short, word, AlecTools_caddy.COLORS["accent"]) for short, word in shown_words))
+        self.words_line = QtWidgets.QLabel("   ".join(AlecTools_caddy.key_text(short, word, AlecTools_caddy.COLORS["accent"], underline=False)
+                                                    for short, word in shown_words))
+        self.words_line.setStyleSheet("color: {};".format(AlecTools_caddy.COLORS["muted"]))
         self.body.addWidget(self.words_line)
         shown = bool(rt.AlecTools_pt.options.showWords)
         self.words_button.setChecked(shown)

@@ -94,8 +94,8 @@ T_check "back to Box: its height kept and shown" (AlecTools_createTyped[3] == 7 
 CB_py "c = cb_caddy(); c.reset_field(0); c.reset_field(2)"
 CB_py "cb_key(QtCore.Qt.Key_C, 'c')"
 T_check "C: pivot center" (AlecTools_createPivot == [0.5, 0.5, 0.5])
-T_check "live size shown" ((CB_py "rt.CB_value = cb_caddy().lines[0].placeholderText()") == "20")
-T_check "no buttons at the bottom" ((CB_py "rt.CB_value = len([b for b in cb_caddy().findChildren(QtWidgets.QPushButton) if b.objectName() in ('ok', 'cancel', 'reset')])") == 0)
+T_check "live size shown" ((CB_py "rt.CB_value = cb_caddy().lines[0].placeholderText().strip()") == "20")
+T_check "OK and Cancel in the title band" ((CB_py "rt.CB_value = '|'.join(sorted(b.objectName() for b in cb_caddy().findChildren(QtWidgets.QPushButton) if b.objectName() in ('ok', 'cancel', 'reset')))") == "cancel|ok")
 T_check "keyboard watcher runs" ((CB_py "rt.CB_value = cb_caddy().keep_timer.isActive()") == true)
 CB_py "cb_key(QtCore.Qt.Key_Escape, '')"
 T_check "Esc closes, no box" (AlecTools_caddyOpen == "" and AlecTools_createRunning == false and objects.count == CB_count)

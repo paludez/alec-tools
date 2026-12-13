@@ -2,7 +2,7 @@
 (the values of a style).
 """
 
-from PySide6 import QtGui, QtWidgets
+from PySide6 import QtCore, QtGui, QtWidgets
 
 import AlecTools_caddy
 
@@ -41,10 +41,20 @@ STYLE_ROWS = [
     ("prefixD", "Diameter prefix", "text", None, ("radius",), TEXT),
 ]
 
+SWATCH_SIZE = QtCore.QSize(40, 18)
+EDITOR_MIN = 80  # px, the narrowest a value box or the font list gets
+
 EXTRA_STYLE = """
 QPlainTextEdit, QComboBox {{ background: {chip}; color: {value}; border: none; border-radius: 3px; padding: 1px 4px; }}
 QComboBox QAbstractItemView {{ background: {chip}; color: {value}; selection-background-color: {accent}; }}
 """.format(**AlecTools_caddy.COLORS)
+
+
+# an editor as wide as its column (set by the chips), never wider than EDITOR_MIN asks for
+def fill_column(widget):
+    widget.setMinimumWidth(EDITOR_MIN)
+    widget.setSizePolicy(QtWidgets.QSizePolicy.Ignored, widget.sizePolicy().verticalPolicy())
+    return widget
 
 
 # one style value: its name and its editor. on_change(key, enabled, value) runs after a change; overridable: the name is a button,
@@ -66,45 +76,42 @@ class StyleRow:
         decimals, minimum = self.extra
         self.field = AlecTools_caddy.ValueField(0.0, decimals, minimum, lambda: self.send(True, float(self.field.value)),
                                                 lambda: self.send(False, self.value))
-        self.field.setFixedWidth(80)
         self.caddy.value_fields.append(self.field)
-        return self.field
+        return fill_column(self.field)
 
     def make_bool(self):
-        self.toggle = QtWidgets.QPushButton()
-        self.toggle.setCheckable(True)
+        self.toggle = AlecTools_caddy.switch("", False)
         self.toggle.clicked.connect(lambda c: self.send(True, c))
         return self.toggle
 
     def make_choice(self):
         holder = QtWidgets.QWidget()
-        row = QtWidgets.QHBoxLayout(holder)
-        row.setContentsMargins(0, 0, 0, 0)
-        row.setSpacing(AlecTools_caddy.CHIP_GAP)
         self.chips = {}
         for text, value in self.extra:
             chip = QtWidgets.QPushButton(text)
             chip.setCheckable(True)
             chip.clicked.connect(lambda c, v=value: self.send(True, v))
-            row.addWidget(chip)
             self.chips[value] = chip
+        grid = AlecTools_caddy.chip_grid(list(self.chips.values()), len(self.chips))
+        grid.setContentsMargins(0, 0, 0, 0)
+        holder.setLayout(grid)
         return holder
 
     def make_font(self):
         self.combo = QtWidgets.QComboBox()
         self.combo.addItems(QtGui.QFontDatabase.families())
-        self.combo.setMaximumWidth(170)
         self.combo.textActivated.connect(lambda text: self.send(True, text))
-        return self.combo
+        return fill_column(self.combo)
 
     def make_text(self):
         self.line = QtWidgets.QLineEdit()
-        self.line.setFixedWidth(80)
         self.line.textEdited.connect(lambda text: self.send(True, text))
-        return self.line
+        return fill_column(self.line)
 
+    # a small swatch of the color; its hex value is the tooltip
     def make_color(self):
         self.swatch = QtWidgets.QPushButton()
+        self.swatch.setFixedSize(SWATCH_SIZE)
         self.swatch.clicked.connect(lambda c: self.pick_color())
         return self.swatch
 
@@ -124,7 +131,6 @@ class StyleRow:
             self.field.show_value(value)
         elif self.kind == "bool":
             self.toggle.setChecked(value)
-            self.toggle.setText("Yes" if value else "No")
         elif self.kind == "choice":
             for chip_value, chip in self.chips.items():
                 chip.setChecked(chip_value == value)
@@ -135,9 +141,8 @@ class StyleRow:
         elif self.kind == "font":
             AlecTools_caddy.set_quietly(self.combo, self.combo.setCurrentText, value)
         else:
-            self.swatch.setText(value)
-            text = "#000000" if QtGui.QColor(value).lightness() > 128 else "#ffffff"
-            self.swatch.setStyleSheet("background: {}; color: {};".format(value, text))
+            self.swatch.setToolTip("{}: click to change it".format(value))
+            self.swatch.setStyleSheet("background: {}; border: 1px solid {};".format(value, AlecTools_caddy.COLORS["border"]))
 
 
 # a thin line across (vertical: up and down), the color of the caddy's border
@@ -169,8 +174,12 @@ def style_grid(caddy, command, on_change, overridable):
         for i, spec in enumerate(specs):
             row = StyleRow(caddy, *spec, on_change, overridable)
             grid.addWidget(row.name, i + 1, c * 3)
-            grid.addWidget(row.editor, i + 1, c * 3 + 1)
+            if row.kind == "color":
+                grid.addWidget(row.editor, i + 1, c * 3 + 1, QtCore.Qt.AlignLeft | QtCore.Qt.AlignVCenter)
+            else:
+                grid.addWidget(row.editor, i + 1, c * 3 + 1)
             rows.append(row)
+        grid.setColumnStretch(c * 3 + 1, 1)
     grid.addWidget(separator(True), 0, 2, grid.rowCount(), 1)
     grid.setRowStretch(grid.rowCount(), 1)
     return holder, rows

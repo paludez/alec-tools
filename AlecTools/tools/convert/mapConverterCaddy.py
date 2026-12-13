@@ -28,7 +28,7 @@ HELP = "\n".join([
 
 class MapConverterCaddy(AlecTools_caddy.Caddy):
     def __init__(self):
-        super().__init__("MapConverter", "Map Converter", "OK: convert the maps", "Cancel")
+        super().__init__("MapConverter", "Convert - Maps","OK: convert the maps", "Cancel")
 
     def build(self):
         s = rt.AlecMapConverter_lastSettings()

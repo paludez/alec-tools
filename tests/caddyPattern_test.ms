@@ -183,6 +183,13 @@ CP_boxes[3].pos = [200, 0, 0]
 python.ExecuteFile (AlecTools_path "tools/measure/measureAngleCaddy.py")
 CP_escTest "MeasureAngle" "MeasureAngle" true
 
+global CP_usBox = Box length:30 width:40 height:20
+addModifier CP_usBox (TurboSmooth iterations:1)
+select CP_usBox
+AlecTools_runTool "model/unsubdivide.ms" "AlecUnsubdivide_open()"
+CP_escTest "Unsubdivide" "Unsubdivide" true
+delete CP_usBox
+
 -- the create tools: the caddy of every type
 fileIn (AlecTools_path "tools/create/createBox.ms")
 fileIn (AlecTools_path "tools/create/createCylinder.ms")
@@ -359,6 +366,32 @@ T_check "S in a value box toggles the snaps" (snapMode.active != CP_snapWas)
 T_check "S in a text box is typed" ((CP_py "cp_max_key(True)") == false)
 snapMode.active = CP_snapWas
 AlecTools_closeCaddy()
+
+-- the toolbar: the button of the open caddy is pressed; one caddy, several macros: the type or mode tells which
+python.Execute @"
+import AlecToolbar
+from qtmax import GetQMaxMainWindow
+def cp_bar_matches():
+    bar = GetQMaxMainWindow().findChild(QtWidgets.QToolBar, AlecToolbar.OBJECT_NAME)
+    section = str(rt.AlecTools_caddyOpen)
+    variant = AlecToolbar.open_variant(section)
+    caddies = [a for a in bar.actions() if a.data() in AlecToolbar.CADDY_MACROS]
+    return len(caddies) > 0 and all(a.isChecked() == AlecToolbar.caddy_pressed(a.data(), section, variant) for a in caddies)
+def cp_pressed(name, section, variant):
+    rt.CP_value = AlecToolbar.caddy_pressed(name, section, variant)
+"
+python.ExecuteFile (AlecTools_path "tools/measure/measureAngleCaddy.py")
+T_check "toolbar: Measure Angle macro opens its caddy" ((CP_py "rt.CP_value = AlecToolbar.CADDY_MACROS.get('MeasureAngle') == ('MeasureAngle', None)") == true)
+T_check "toolbar: Measure Angle pressed while open" ((CP_py "cp_pressed('MeasureAngle', str(rt.AlecTools_caddyOpen), None)") == true)
+T_check "toolbar: buttons match the open caddy" ((CP_py "rt.CP_value = cp_bar_matches()") == true)
+AlecTools_closeCaddy()
+T_check "toolbar: Measure Angle not pressed once closed" ((CP_py "cp_pressed('MeasureAngle', str(rt.AlecTools_caddyOpen), None)") == false)
+T_check "toolbar: buttons match with no caddy open" ((CP_py "rt.CP_value = cp_bar_matches()") == true)
+T_check "toolbar: Rectangle pressed for its type" ((CP_py "cp_pressed('CreateRectangle', 'CreateBox', 'Rectangle')") == true)
+T_check "toolbar: Box not pressed for Rectangle" ((CP_py "cp_pressed('CreateBox', 'CreateBox', 'Rectangle')") == false)
+T_check "toolbar: Box pressed for Plane" ((CP_py "cp_pressed('CreateBox', 'CreateBox', 'Plane')") == true)
+T_check "toolbar: Rotate Bar pressed in rotate" ((CP_py "cp_pressed('RotateBar', 'Transform Bar', 'rotate')") == true)
+T_check "toolbar: Move Bar not pressed in rotate" ((CP_py "cp_pressed('MoveBar', 'Transform Bar', 'rotate')") == false)
 
 delete CP_boxes
 AlecTools_closeCaddy()

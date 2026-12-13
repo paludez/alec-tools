@@ -19,8 +19,6 @@ GRAPH_CLASS = "DragDropWindow"
 # the entries of the editor's right click menu that make a placeholder node at the click, tried in this order: plain Max entries
 # (a map, then a material), which every Max has and which open no dialog
 PLACEHOLDERS = [("Maps", "General", "Checker"), ("Maps", "General", "Noise"), ("Materials", "General", "OpenPBR Material")]
-# the entry of the right click menu over a node that hides its map slots; a script has no call for it
-HIDE_ALL_MAPS = ("Show/Hide Slots", "Maps", "Hide All")
 # a timer tick, and the longest the whole menu walk may take (seconds)
 TICK_MS = 10
 DEADLINE = 4.0
@@ -175,7 +173,3 @@ def create_at(path, screen_point):
         print("Create: slow menu, entries reached after (ms):", walk.steps, "total", round((time.monotonic() - walk.started) * 1000))
     return walk.chosen
 
-
-# the map slots of the node at the screen point (a QPoint) hidden, as Show/Hide Slots > Maps > Hide All: True when it was chosen
-def hide_all_maps(screen_point):
-    return create_at(HIDE_ALL_MAPS, screen_point)

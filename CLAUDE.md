@@ -16,13 +16,13 @@ AlecTools/            payload, what gets installed
   core/               AlecTools_core.ms: AlecTools_root, AlecTools_path, AlecTools_load, AlecTools_reload
   lib/                shared helpers (AlecTools_*), loaded before the macros, in file-name order (folders too: lib/ucs/ the shared UCS)
   tools/              the tools' logic, loaded on demand by their macros, one folder per macro group:
-                      create, transform, measure, dimension, material, convert, setup (toolbar, settings), scene (layers, visibility), ucs
+                      create, model, transform, measure, dimension, material, convert, setup (toolbar, settings), scene (layers, visibility)
   macros/             thin .mcr files: buttons and shortcuts only, they call into tools/
 installer/            AlecTools_Load.ms (startup loader), AlecTools_install.ms + mzp.run
 tests/                *_test.ms, run inside Max, print PASS/FAIL
 tools/build_mzp.ps1   builds AlecTools.mzp in the repo root (build.bat)
 docs/                 patterns/, verified/ (one file per topic), lib-index.md
-planning/             plans with phases: PLAN_<tool>.md + PROGRESS_<tool>.md; read planning/planning_readme.md only when the user asks for a plan with phases or says "Continue planning/PLAN_<tool>.md"
+planning/             every plan is a phased plan: PLAN_<tool>.md + PROGRESS_<tool>.md (DONE_ prefix once finished, never read unasked); writing a plan: read planning/planning_write.md; "Continue planning/PLAN_<tool>.md": read planning/planning_readme.md; each finished phase starts the next window itself; in plan mode, first ask whether to brainstorm (`brainstorm` skill)
 alec-docs/            the user's own notes, off limits unless asked
 ```
 

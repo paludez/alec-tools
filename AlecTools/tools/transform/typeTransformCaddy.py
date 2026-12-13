@@ -119,7 +119,7 @@ class TypeTransformCaddy(AlecTools_caddy.ViewportClicks, AlecTools_caddy.Caddy):
             color = AXIS_COLORS[axis - 1] if axis else ALL_COLOR
             look = "background: {}; color: {};".format(color, AlecTools_caddy.COLORS["value"]) if axis == self.axis else "background: transparent; color: {};".format(color)
             self.chips[axis].setStyleSheet(look + " font-weight: bold; border-radius: 3px; padding: {};".format(CHIP_PAD))
-            self.lines[axis].setPlaceholderText("{:g}".format(self.fallback(axis)))
+            AlecTools_caddy.show_live(self.lines[axis], self.fallback(axis))
         self.result.setText("= " + ("not a value" if error else "{:g}{}".format(self.value(self.axis), self.suffix)))
 
     # an unreadable value (e.g. "15+" while typing) keeps the last good preview

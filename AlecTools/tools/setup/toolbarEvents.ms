@@ -1,5 +1,5 @@
 -- What tells the Alec Tools toolbar (AlecToolbar.py) to refresh its checked buttons and fields: Max's own node events (selection,
--- transform, geometry) and a unit change. No Qt timer:
+-- transform, geometry), a unit change and a change of the animation range or frame rate. No Qt timer:
 -- the events come from Max only when something changed. Use Center has no event; the toolbar also refreshes when the mouse enters it.
 
 global AlecToolbar_events = undefined
@@ -21,6 +21,6 @@ fn AlecToolbar_watch =
 (
 	AlecToolbar_unwatch()
 	AlecToolbar_events = NodeEventCallback delay:100 selectionChanged:AlecToolbar_onEvent controllerOtherEvent:AlecToolbar_onEvent geometryChanged:AlecToolbar_onEvent
-	for ev in #(#unitsChange, #filePostOpen, #systemPostReset, #systemPostNew) do
+	for ev in #(#unitsChange, #animationRangeChange, #timeunitsChange, #filePostOpen, #systemPostReset, #systemPostNew) do
 		callbacks.addScript ev "AlecToolbar_refresh()" id:#AlecToolbar
 )

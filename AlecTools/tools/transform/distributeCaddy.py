@@ -45,7 +45,7 @@ class DistributeCaddy(AlecTools_caddy.Caddy):
     KEY_TOGGLES = True
 
     def __init__(self):
-        super().__init__("Distribute", "Distribute", "OK: move the objects", "Cancel")
+        super().__init__("Distribute", "Transform - Distribute","OK: move the objects", "Cancel")
 
     def build(self):
         s = rt.AlecDistribute_active.settings
