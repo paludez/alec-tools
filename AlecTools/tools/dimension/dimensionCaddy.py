@@ -34,7 +34,7 @@ CHOICES = {
 }
 
 CREATE_END = [
-    "Style: the style of the new dimensions (Dimension - Settings makes and changes styles).",
+    "Style: the style of the new dimensions (Dimension - Styles makes and changes styles).",
     "Reset: the options and the style back to their defaults.",
     "OK, Enter, a right click: keep the dimension being placed and end the command.",
     "Cancel, Esc, or the button / shortcut again: drop it and end the command.",
@@ -96,8 +96,7 @@ def look_id(kind):
 def edit_help(command):
     return "\n".join([
         "Changes show live on the selected dimensions; the values shown are the first one's.",
-        "Style: the style they follow (Dimension - Settings makes and changes styles).",
-        "Line / End / Text size: multipliers on the style's sizes.",
+        "Style: the style they follow (Dimension - Styles makes and changes styles).",
         "Text: replaces the value; <> in it stands for the value. Several lines are allowed.",
         "Prefix, Suffix: written before and after the text.",
         "Rotate: turns the text in the plane; Flip: read from the other side; Tilt: about the line.",
@@ -109,12 +108,17 @@ def edit_help(command):
         "Re-pick points: {} (one dimension selected).".format(REPICK[command]),
     ] if command in REPICK else []) + [
         "Face view: Flip and Tilt so the text faces the active view (a camera's too).",
-        "Match style: click another dimension; its style, overrides, sizes and text turn are copied.",
+        "Match style: click another dimension; its style, overrides and text turn are copied.",
+        "Clear overrides: the dimensions follow their style again.",
+        "Save to style: the first one's overrides go into its style (all its dimensions follow);",
+        "    the edited ones of it are left with none.",
+        "New style from this: the first one's look becomes a new style, given to all of them.",
+        "    Both styles are written at OK, Cancel drops them.",
     ] + ([
         "Continue: click an end; the changes are kept and new dimensions go on along the line from it.",
     ] if command == "linear" else []) + [
-        "Style values: a pressed name overrides the style on these dimensions; release it to follow",
-        "    the style again. Changing a value presses its name.",
+        "Style values: changing one overrides the style on these dimensions, its name turns orange;",
+        "    a right click on an orange name follows the style again.",
         "Values: type a value or arithmetic + Enter, middle drag = ladder, right click = reset.",
         "Reset: every value back to what it was when the caddy opened.",
         "OK, Enter, or a left click in a viewport: keeps the changes, one undo step.",
@@ -180,13 +184,8 @@ class DimensionEditCaddy(AlecTools_caddy.Caddy):
     def build(self):
         self.setStyleSheet(AlecTools_caddy.STYLE + dimensionStyleRows.EXTRA_STYLE)
         info = self.info()
-        self.style = dimensionStyleRows.style_combo(list(rt.AlecDimension_styleNames()), info["styleName"], self.choose_style)
+        self.style = dimensionStyleRows.style_combo(info["styleNames"].split("|"), info["styleName"], self.choose_style)
         self.add_row("Style", self.style)
-        self.multipliers = {
-            "lineMult": self.add_multiplier("Line size", "lineMult", info),
-            "endMult": self.add_multiplier("End size", "endMult", info),
-            "textMult": self.add_multiplier("Text size", "textMult", info),
-        }
         if self.command == "baseline":
             self.look = self.add_choice("Look", LOOKS, look_id(info["dimKind"]), 2,
                                         lambda: rt.AlecDimension_editSet("kind", LOOK_KINDS[self.look.checkedId()]))
@@ -215,8 +214,12 @@ class DimensionEditCaddy(AlecTools_caddy.Caddy):
                                      lambda: rt.AlecDimension_editPick(rt.Name("repick")))
             repick.setEnabled(info["count"] == 1)
         self.add_button("View", "Face view", "Turn the text to face the active view", self.face_view)
-        self.add_button("Match", "Match style", "Click a dimension to copy its style, overrides, sizes and text turn",
+        self.add_button("Match", "Match style", "Click a dimension to copy its style, overrides and text turn",
                         lambda: rt.AlecDimension_editPick(rt.Name("match")))
+        self.clear_button = self.add_button("", "Clear overrides", "The dimensions follow their style again",
+                                            self.clear_overrides)
+        self.add_button("", "Save to style", "The first dimension's overrides go into its style", self.save_to_style)
+        self.add_button("", "New style from this", "The first dimension's look becomes a new style", self.new_style)
         if self.command == "linear":
             self.add_button("Chain", "Continue", "Click an end: keep the changes and go on dimensioning from it",
                             lambda: rt.AlecDimension_editPick(rt.Name("continue")))
@@ -232,11 +235,6 @@ class DimensionEditCaddy(AlecTools_caddy.Caddy):
     def info(self):
         return json.loads(str(rt.AlecDimension_editInfo()))
 
-    def add_multiplier(self, label, name, info):
-        field = self.add_value(label, info[name], 2, " x", lambda: self.set_value(name, field), minimum=0.01,
-                               on_reset=lambda: self.reset_value(name, field, 1.0))
-        return field
-
     def set_value(self, name, field):
         rt.AlecDimension_editSet(name, float(field.value))
 
@@ -251,6 +249,21 @@ class DimensionEditCaddy(AlecTools_caddy.Caddy):
     def override(self, key, enabled, value):
         rt.AlecDimension_editOverride(key, enabled, value)
         self.refresh()
+
+    def clear_overrides(self):
+        rt.AlecDimension_editClearOverrides()
+        self.refresh()
+
+    def save_to_style(self):
+        rt.AlecDimension_editSaveToStyle()
+        self.refresh()
+
+    def new_style(self):
+        names = [self.style.itemText(i) for i in range(self.style.count())]
+        name = dimensionStyleRows.ask_name(self, "New style from this", "", names)
+        if name:
+            rt.AlecDimension_editNewStyle(name)
+            self.refresh()
 
     def choose_style(self, name):
         rt.AlecDimension_editSet("styleName", name)
@@ -274,6 +287,10 @@ class DimensionEditCaddy(AlecTools_caddy.Caddy):
     # the rows follow the dimension: its style, texts, text turn, the style values in use and which of them are overridden
     def refresh(self):
         info = self.info()
+        names = info["styleNames"].split("|")
+        if names != [self.style.itemText(i) for i in range(self.style.count())]:
+            self.style.clear()
+            self.style.addItems(names)
         self.style.setCurrentText(info["styleName"])
         if self.text.toPlainText() != info["textOverride"]:
             AlecTools_caddy.set_quietly(self.text, self.text.setPlainText, info["textOverride"])
@@ -284,8 +301,6 @@ class DimensionEditCaddy(AlecTools_caddy.Caddy):
         self.rotate.show_value(info["textRotate"])
         self.flip.setChecked(info["textFlip"])
         self.tilt.show_value(info["textTilt"])
-        for name, field in self.multipliers.items():
-            field.show_value(info[name])
         dimensionStyleRows.show_values(self.style_rows, info["style"], info["on"].split(","))
 
     def ok(self):

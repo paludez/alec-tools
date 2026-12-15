@@ -18,6 +18,54 @@ fn AlecTools_circle3P p1 p2 p3 =
 	)
 )
 
+-- the normal of the plane nearest to pts around their middle c: the pairs' cross products, each turned to agree with the sum
+fn AlecTools_pointsNormal pts c =
+(
+	local n = [0, 0, 0]
+	for i = 1 to pts.count do
+	(
+		local k = cross (pts[i] - c) (pts[(mod i pts.count) + 1] - c)
+		n += if dot k n < 0 then -k else k
+	)
+	n
+)
+
+-- the circle nearest to pts (3 or more; least squares in their plane, exact through 3); undefined when they are on one line
+fn AlecTools_circleFit pts =
+(
+	local c0 = [0, 0, 0]
+	for p in pts do c0 += p
+	c0 /= pts.count
+	local n = AlecTools_pointsNormal pts c0
+	local far = pts[1]
+	for p in pts where distance p c0 > distance far c0 do far = p
+	if length n <= 1e-9 * (distance far c0) ^ 2 then undefined
+	else
+	(
+		n = normalize n
+		local u = normalize ((far - c0) - n * (dot (far - c0) n))
+		local v = cross n u
+		local sxx = 0.0; local sxy = 0.0; local syy = 0.0; local sxz = 0.0; local syz = 0.0; local sz = 0.0
+		for p in pts do
+		(
+			local x = dot (p - c0) u
+			local y = dot (p - c0) v
+			local z = x * x + y * y
+			sxx += x * x; sxy += x * y; syy += y * y; sxz += x * z; syz += y * z; sz += z
+		)
+		local det = sxx * syy - sxy * sxy
+		if det <= 1e-12 * sxx * syy then undefined
+		else
+		(
+			-- x^2 + y^2 + D x + E y + F = 0; the middle is the points' centroid, so F = -sz / count
+			local d = (-sxz * syy + syz * sxy) / det
+			local e = (-syz * sxx + sxz * sxy) / det
+			local f = -sz / pts.count
+			#(c0 + u * (-d / 2) + v * (-e / 2), sqrt (d * d / 4 + e * e / 4 - f), n)
+		)
+	)
+)
+
 -- the line through a and b in XY
 fn AlecTools_lineEq a b =
 (

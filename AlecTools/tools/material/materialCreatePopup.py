@@ -7,6 +7,8 @@ takes in its text (CompTex ← 2 maps) and the whole sentence in its tip. A pres
 viewport also opens Slate on the new material. A click anywhere else, Esc or the macro run again closes it.
 """
 
+import os
+
 import pymxs
 from pymxs import runtime as rt
 from PySide6 import QtCore, QtGui, QtWidgets
@@ -22,14 +24,23 @@ FILE_FILTER = "Images (*.png *.jpg *.jpeg *.tif *.tiff *.exr *.hdr *.tga *.bmp *
 FILE_TIP = "Pick textures: they make a VRayMtl, each going to the slot its file name says (albedo, roughness, normal, ...)"
 FILE_FILL_TIP = "Pick textures: they go into the empty slots of the selected VRayMtl, no new material is made"
 BITMAP_TIP = "Pick textures: a node for each file"
-PRESET_TIP = "A VRayMtl named as the button; made once, then the same material is used again"
-REUSE_TIP = "Uses the material of this name that is already there"
+PRESET_TIP = "A VRayMtl named as the button; made once, then the same material is used again\nCtrl+click: a new copy"
+REUSE_LABEL = " (reuse)"
+NEW_LABEL = " (new)"  # a reused preset's label while Ctrl is held
+REUSE_TIP ="Uses the material of this name that is already there\nCtrl+click: a new copy (White matte 2, ...)"
 SWAP_TIP = "Swaps the two inputs of the selected CompTex or Mix"
 SWAP_OFF_TIP = "Select a CompTex or Mix in the Slate Material Editor, then open the popup over it"
 NO_SELECTION = "Select objects first"
 ALT_HINT = "Alt+click: also open in Slate"
+SHIFT_HINT = "Shift+click: pick from the map folders"
+# the folder textures were last picked from, for this Max session
+last_pick = {"folder": ""}
 # a button that takes the selected nodes; the title when nothing is selected
-STYLE = "QPushButton#composes {{ color: {result}; }} QLabel#nothing {{ color: {error}; }}".format(**AlecTools_caddy.COLORS)
+STYLE = ("QPushButton#composes {{ color: {result}; }} QLabel#nothing {{ color: {error}; }} QLabel#keys {{ color: {muted}; }}"
+         .format(**AlecTools_caddy.COLORS))
+# the shortcuts line under the buttons
+KEYS_TEXT = "Ctrl+click preset: new copy    Shift+click files: map folders"
+KEYS_VIEWPORT = "    Alt+click: also open in Slate"
 HELP = "\n".join([
     "Over a viewport: Presets and Materials assign a material to the selected objects",
     "    (geometry, renderable shapes, the members of a selected group).",
@@ -38,13 +49,16 @@ HELP = "\n".join([
     "Over the Slate Material Editor: the node is made where the mouse was.",
     "Presets: VRayMtls named as the button; one already there (scene or Slate) is used",
     "    again, marked (reuse); one already in the open view is just selected.",
+    "Ctrl+click a preset: always a new copy, named White matte 2, 3, ...",
     "Yellow buttons use what is selected in Slate: the selected maps or materials become",
     "    the new node's inputs (← 2 maps), or it goes into the selected material's",
     "    empty slot (→ VRayMtl); hover one for what it does.",
     "VRayBitmap: pick files, a node for each file.",
-    "VRayMtl from files: pick textures, a new VRayMtl gets each one in the slot",
+    "VRayMtl from Files: pick textures, a new VRayMtl gets each one in the slot",
     "    its file name says (albedo, roughness, normal, ...);",
     "    yellow: they fill the empty slots of the selected VRayMtl instead.",
+    "The file dialog opens where textures were last picked from;",
+    "    Shift+click: a menu of the map folders (toolbar editor) first.",
     "Swap order: swaps the two inputs of the selected CompTex or Mix.",
     "Grey buttons: not installed, or nothing to use them on; hover for why.",
     "Esc, a click elsewhere, or the macro again: closes it.",
@@ -75,12 +89,17 @@ def mouse_spot(cursor):
     return rt.AlecCreate_takePlaceholder(before) if placed else None
 
 
-# the folder a texture dialog starts in: the map folder set in the toolbar editor, with several a menu at the mouse asks which; "" with none
-# set, None when the menu is left without a choice
-def pick_folder():
+# the folder a texture dialog starts in: the last one textures were picked from, else the first map folder set in the toolbar editor
+def last_folder():
     folders = AlecTools_caddy.map_folders()
-    if len(folders) < 2:
-        return folders[0] if folders else ""
+    return last_pick["folder"] or (folders[0] if folders else "")
+
+
+# Shift+click: a menu at the mouse with the map folders set in the toolbar editor; the last folder with none set, None when left without a choice
+def menu_folder():
+    folders = AlecTools_caddy.map_folders()
+    if not folders:
+        return last_folder()
     menu = QtWidgets.QMenu(GetQMaxMainWindow())
     for folder in folders:
         menu.addAction(folder)
@@ -88,10 +107,15 @@ def pick_folder():
     return chosen.text() if chosen else None
 
 
-# the textures chosen in the Windows file dialog
-def pick_textures(title):
-    folder = pick_folder()
-    return [] if folder is None else QtWidgets.QFileDialog.getOpenFileNames(GetQMaxMainWindow(), title, folder, FILE_FILTER)[0]
+# the textures chosen in the Windows file dialog; their folder is the next dialog's start
+def pick_textures(title, shift):
+    folder = menu_folder() if shift else last_folder()
+    if folder is None:
+        return []
+    files = QtWidgets.QFileDialog.getOpenFileNames(GetQMaxMainWindow(), title, folder, FILE_FILTER)[0]
+    if files:
+        last_pick["folder"] = os.path.dirname(files[0])
+    return files
 
 
 class CreatePopup(AlecTools_caddy.Caddy):
@@ -101,16 +125,30 @@ class CreatePopup(AlecTools_caddy.Caddy):
         self.in_sme = in_sme
         self.cursor = QtGui.QCursor.pos()
         self.targets = 0 if in_sme else len(rt.AlecCreate_assignTargets())
+        self.reused = []  # #(button, preset name) of the presets already there
+        self.ctrl = False
         super().__init__(SECTION, SECTION, "", "", bare=True)
         # the floating Slate Material Editor is a window of its own and would cover a panel that belongs to the Max window
         self.setWindowFlag(QtCore.Qt.WindowStaysOnTopHint, True)
+        # the popup does not get the keys, so a Python-only timer reads Ctrl and swaps (reuse) for (new) while it is held
+        self.ctrl_timer = QtCore.QTimer(self)
+        self.ctrl_timer.timeout.connect(self.check_ctrl)
+        self.ctrl_timer.start(AlecTools_caddy.KEY_MS)
+
+    # Ctrl went down or up: the reused presets say what a click does now
+    def check_ctrl(self):
+        ctrl = bool(QtWidgets.QApplication.queryKeyboardModifiers() & QtCore.Qt.ControlModifier)
+        if ctrl != self.ctrl:
+            self.ctrl = ctrl
+            for button, name in self.reused:
+                button.setText(name + (NEW_LABEL if ctrl else REUSE_LABEL))
 
     def title_text(self):
         if self.in_sme:
             return "New node at the mouse"
         if not self.targets:
             return NO_SELECTION
-        return "Assign to {} object{}    {}".format(self.targets, "" if self.targets == 1 else "s", ALT_HINT)
+        return "Assign to {} object{}".format(self.targets, "" if self.targets == 1 else "s")
 
     def build(self):
         self.setStyleSheet(self.styleSheet() + STYLE)
@@ -129,6 +167,9 @@ class CreatePopup(AlecTools_caddy.Caddy):
             self.rows.addWidget(heading, 1, col)
             for row, (text, what, class_name) in enumerate(entries):
                 self.rows.addWidget(self.button(text, what, class_name), row + 2, col)
+        keys = QtWidgets.QLabel(KEYS_TEXT + ("" if self.in_sme else KEYS_VIEWPORT))
+        keys.setObjectName("keys")
+        self.rows.addWidget(keys, self.rows.rowCount(), 0, 1, len(columns))
         self.rows.setRowStretch(self.rows.rowCount(), 1)
 
     # why a button cannot be used here, "" when it can
@@ -146,7 +187,7 @@ class CreatePopup(AlecTools_caddy.Caddy):
     def action(self, text, what, class_name):
         if what == "preset":
             reused = rt.AlecCreate_findMaterial(text) is not None
-            return (" (reuse)", REUSE_TIP, False) if reused else ("", PRESET_TIP, False)
+            return (REUSE_LABEL, REUSE_TIP, False) if reused else ("", PRESET_TIP, False)
         if what == "swap":
             return "", SWAP_TIP, False
         if what == "files":
@@ -166,7 +207,11 @@ class CreatePopup(AlecTools_caddy.Caddy):
         else:
             label, tip, composes = self.action(text, what, class_name)
             button.setText(text + label)
-            button.setToolTip(tip if self.in_sme else "\n".join(t for t in (tip, ALT_HINT) if t))
+            if label == REUSE_LABEL:
+                self.reused.append((button, text))
+            hints = (SHIFT_HINT,) if what in ("files", "bitmaps") else ()
+            hints += () if self.in_sme else (ALT_HINT,)
+            button.setToolTip("\n".join(t for t in (tip,) + hints if t))
             if composes:
                 button.setObjectName("composes")
         button.clicked.connect(lambda c=0, t=text, w=what, n=class_name: self.press(t, w, n))
@@ -175,15 +220,17 @@ class CreatePopup(AlecTools_caddy.Caddy):
     # the popup closes first, so what the button does runs with nothing of it left. Alt+click over a viewport also shows the material in Slate
     def press(self, text, what, class_name):
         in_sme, cursor = self.in_sme, self.cursor
-        alt = bool(QtWidgets.QApplication.keyboardModifiers() & QtCore.Qt.AltModifier)
+        keys = QtWidgets.QApplication.keyboardModifiers()
+        alt, shift = bool(keys & QtCore.Qt.AltModifier), bool(keys & QtCore.Qt.ShiftModifier)
+        ctrl = bool(keys & QtCore.Qt.ControlModifier)
         self.close()
         item = None
         if what == "preset":
-            item = preset(text, in_sme, cursor)
+            item = preset(text, in_sme, cursor, ctrl)
         elif what == "files":
-            item = from_files(in_sme, cursor)
+            item = from_files(in_sme, cursor, shift)
         elif what == "bitmaps":
-            add_bitmaps(cursor)
+            add_bitmaps(cursor, shift)
         elif what == "swap":
             rt.AlecCreate_swapInputs()
         else:
@@ -194,18 +241,18 @@ class CreatePopup(AlecTools_caddy.Caddy):
 
 # over a viewport to the selected objects, giving the material; over the editor selected when it is in the view, else a node where the
 # mouse was
-def preset(name, in_sme, cursor):
+def preset(name, in_sme, cursor, fresh):
     if not in_sme:
-        return rt.AlecCreate_assign(rt.AlecCreate_preset(name))
-    if not rt.AlecCreate_selectPreset(name):
-        rt.AlecCreate_presetToSme(name, mouse_spot(cursor))
+        return rt.AlecCreate_assign(rt.AlecCreate_preset(name, fresh=fresh))
+    if fresh or not rt.AlecCreate_selectPreset(name):
+        rt.AlecCreate_presetToSme(name, mouse_spot(cursor), fresh=fresh)
     return None
 
 
 # over the editor the selected VRayMtl takes the files, or a new one goes where the mouse was when the popup opened. Gives the material,
 # None when the dialog was cancelled
-def from_files(in_sme, cursor):
-    files = pick_textures("Create VRayMtl from textures")
+def from_files(in_sme, cursor, shift):
+    files = pick_textures("Create VRayMtl from textures", shift)
     if not files:
         return None
     new_at_mouse = in_sme and rt.AlecCreate_filesTarget() is None
@@ -213,8 +260,8 @@ def from_files(in_sme, cursor):
 
 
 # a cancelled dialog makes nothing. The node goes where the mouse was when the popup opened, or next to what it takes
-def add_bitmaps(cursor):
-    files = pick_textures("Create VRayBitmap")
+def add_bitmaps(cursor, shift):
+    files = pick_textures("Create VRayBitmap", shift)
     if files:
         rt.AlecCreate_addBitmaps(files, None if rt.AlecCreate_composes("VRayBitmap") else mouse_spot(cursor))
 

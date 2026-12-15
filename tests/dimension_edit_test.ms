@@ -12,17 +12,22 @@ global D_e2 = D_linear [60, 0, 0] 10 frame:(transMatrix [0, 100, 0])
 global D_eCount = polyop.getNumVerts D_e
 global D_eTm = D_e.transform
 AlecDimension_editOpen #(D_e, D_e2)
-AlecDimension_editSet "textMult" 2.0
+AlecDimension_editSet "textRotate" 30.0
 AlecDimension_editSet "textOverride" "a <>\nb"
 AlecDimension_editOverride "endType" true "none"
-T_check "edit: live on all" ((AlecDimension_data D_e).textMult == 2.0 and (AlecDimension_data D_e2).textMult == 2.0 and T_near (D_maxX (D_lineVerts D_e2)) 60.125)
-T_check "edit: info for the caddy" ((AlecDimension_fromJson (AlecDimension_editInfo()))["style"]["endType"] == "none")
+T_check "edit: live on all" ((AlecDimension_data D_e).textRotate == 30.0 and (D_overrides D_e2)["endType"] == "none" and T_near (D_maxX (D_lineVerts D_e2)) 60.125)
+T_check "edit: info for the caddy" ((AlecDimension_fromJson (AlecDimension_editInfo()))["style"]["endType"] == "none" and (AlecDimension_fromJson (AlecDimension_editInfo()))["on"] == "endType")
+AlecDimension_editClearOverrides()
+T_check "edit: Clear overrides on both" ((D_overrides D_e).keys.count == 0 and (D_overrides D_e2).keys.count == 0 and (AlecDimension_data D_e).textRotate == 30.0)
 AlecDimension_editEnd()
-T_check "cancel edit: old values and mesh" ((AlecDimension_data D_e).textMult == 1.0 and (AlecDimension_data D_e).textOverride == "" and (AlecDimension_data D_e).overridesOn.count == 0 and polyop.getNumVerts D_e == D_eCount and AlecDimension_session == undefined)
+T_check "cancel edit: old values and mesh" ((AlecDimension_data D_e).textRotate == 0.0 and (AlecDimension_data D_e).textOverride == "" and (D_overrides D_e).keys.count == 0 and polyop.getNumVerts D_e == D_eCount and AlecDimension_session == undefined)
 AlecDimension_editOpen #(D_e)
 AlecDimension_editOverride "endType" true "dot"
+AlecDimension_editOverride "scale" true 2.0
+T_check "edit: overrides set" ((D_overrides D_e)["endType"] == "dot" and (D_overrides D_e)["scale"] == 2.0)
 AlecDimension_editOverride "endType" false "dot"
-T_check "edit: override released" ((AlecDimension_data D_e).overridesOn.count == 0)
+T_check "edit: one override removed" (not hasDictValue (D_overrides D_e) "endType" and hasDictValue (D_overrides D_e) "scale")
+AlecDimension_editOverride "scale" false 2.0
 AlecDimension_editSet "prefix" "P "
 AlecDimension_editAccept()
 T_check "OK edit: kept" ((AlecDimension_data D_e).prefix == "P " and AlecDimension_session == undefined)
@@ -66,10 +71,16 @@ AlecTools_closeCaddy()
 AlecDimension_editOpen #(D_e)
 python.ExecuteFile (AlecTools_path "tools/dimension/dimensionCaddy.py")
 T_check "edit caddy opens" (AlecTools_caddyOpen == "DimensionLinear")
-python.Execute "import AlecTools_caddy as _c\n_d = _c.open_caddies()[0]\n_d.styles_button.click()\n_d.style_rows[1].field.enter(1.0)\n_d.style_rows[2].chips['dot'].click()\n_d.multipliers['lineMult'].enter(2.0)"
-T_check "edit caddy: a value overrides, live" (findItem (AlecDimension_data D_e).overridesOn "lineThick" > 0 and findItem (AlecDimension_data D_e).overridesOn "endType" > 0 and (AlecDimension_data D_e).lineMult == 2.0)
+global D_orange = #()
+python.Execute "import AlecTools_caddy as _c\nfrom pymxs import runtime as _rt\n_d = _c.open_caddies()[0]\n_d.styles_button.click()\n_d.style_rows[1].field.enter(1.0)\n_d.style_rows[2].chips['dot'].click()\n_rt.D_orange = ['ffa028' in _d.style_rows[1].name.styleSheet()]"
+T_check "edit caddy: a value overrides, live, name orange" ((D_overrides D_e)["lineThick"] == 1.0 and (D_overrides D_e)["endType"] == "dot" and D_orange[1] == true)
+python.Execute "import AlecTools_caddy as _c\nfrom pymxs import runtime as _rt\n_d = _c.open_caddies()[0]\n_d.style_rows[1].name.on_right()\n_rt.D_orange = ['ffa028' in _d.style_rows[1].name.styleSheet()]"
+T_check "edit caddy: right click on the name removes the override" (not hasDictValue (D_overrides D_e) "lineThick" and hasDictValue (D_overrides D_e) "endType" and D_orange[1] == false)
+python.Execute "import AlecTools_caddy as _c\n_c.open_caddies()[0].clear_button.click()"
+T_check "edit caddy: Clear overrides" ((D_overrides D_e).keys.count == 0)
+AlecDimension_editOverride "endType" true "dot"
 AlecTools_closeCaddy()
-T_check "edit caddy closed: Cancel" (AlecDimension_session == undefined and (AlecDimension_data D_e).overridesOn.count == 0 and (AlecDimension_data D_e).lineMult == 1.0)
+T_check "edit caddy closed: Cancel" (AlecDimension_session == undefined and (D_overrides D_e).keys.count == 0)
 
 delete (for o in objects where AlecDimension_data o != undefined or isProperty o #alecDimStyles collect o)
 T_end()

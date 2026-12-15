@@ -25,6 +25,7 @@ STYLE_ROWS = [
     ("hideExt2", "Hide ext. 2", "bool", None, LINES, GEOMETRY),
     ("lineBeyond", "Line beyond", "float", (2, 0.0), LINES, GEOMETRY),
     ("depth", "Depth", "float", (2, 0.0), ALL, GEOMETRY),
+    ("lift", "Lift", "float", (2, 0.0), ALL, GEOMETRY),
     ("color", "Color", "color", None, ALL, GEOMETRY),
     ("font", "Font", "font", None, ALL, TEXT),
     ("textHeight", "Text height", "float", (2, 0.01), ALL, TEXT),
@@ -57,19 +58,29 @@ def fill_column(widget):
     return widget
 
 
-# one style value: its name and its editor. on_change(key, enabled, value) runs after a change; overridable: the name is a button,
-# pressed = this value overrides the style (enabled is its state), else a plain label (enabled is always True)
+# the name of a style value; a right click runs on_right (None: nothing)
+class RowName(QtWidgets.QLabel):
+    def __init__(self, label, on_right):
+        super().__init__(label)
+        self.on_right = on_right
+
+    def mousePressEvent(self, event):
+        if event.button() == QtCore.Qt.RightButton and self.on_right is not None:
+            self.on_right()
+        else:
+            super().mousePressEvent(event)
+
+
+# one style value: its name and its editor. on_change(key, enabled, value) runs after a change (enabled: True); overridable:
+# the name is orange while the value overrides the style, a right click on it sends enabled False (back to the style)
 class StyleRow:
     def __init__(self, caddy, key, label, kind, extra, on_change, overridable):
         self.caddy, self.key, self.kind, self.extra, self.on_change = caddy, key, kind, extra, on_change
         self.value = None
+        self.on = None
+        self.name = RowName(label, (lambda: self.send(False, self.value)) if overridable else None)
         if overridable:
-            self.name = QtWidgets.QPushButton(label)
-            self.name.setCheckable(True)
-            self.name.setToolTip("Pressed: this value overrides the style")
-            self.name.clicked.connect(lambda c: self.send(c, self.value))
-        else:
-            self.name = QtWidgets.QLabel(label)
+            self.name.setToolTip("Orange: overrides the style. Right click: follow the style again")
         self.editor = getattr(self, "make_" + kind)()
 
     def make_float(self):
@@ -125,8 +136,9 @@ class StyleRow:
 
     def show(self, value, on=False):
         self.value = value
-        if isinstance(self.name, QtWidgets.QPushButton):
-            self.name.setChecked(on)
+        if on != self.on:
+            self.on = on
+            self.name.setStyleSheet("color: {};".format(AlecTools_caddy.COLORS["typed"]) if on else "")
         if self.kind == "float":
             self.field.show_value(value)
         elif self.kind == "bool":
@@ -193,11 +205,24 @@ def show_values(rows, values, on=()):
             row.editor.setEnabled(values["endType"] == "tick")
 
 
+# a new style name typed in a dialog: None when cancelled, empty or one of names (then say(text) tells it, when given)
+def ask_name(parent, title, start, names, say=None):
+    name, ok = QtWidgets.QInputDialog.getText(parent, title, "Style name:", text=start)
+    name = name.strip()
+    if not ok or not name:
+        return None
+    if name in names:
+        if say:
+            say('"{}" exists already'.format(name))
+        return None
+    return name
+
+
 # a combo box of the scene's style names (AlecDimension_styleNames) with current chosen; on_change(name) runs when one is chosen
 def style_combo(names, current, on_change):
     combo = QtWidgets.QComboBox()
     combo.addItems(names)
     combo.setCurrentText(current)
-    combo.setToolTip("The style: Dimension - Settings makes and changes styles")
+    combo.setToolTip("The style: Dimension - Styles makes and changes styles")
     combo.textActivated.connect(on_change)
     return combo

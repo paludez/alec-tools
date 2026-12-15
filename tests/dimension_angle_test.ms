@@ -106,7 +106,7 @@ for f in #((matrix3 1), (matrix3 D_x D_z -D_y [0, 0, 0]), (matrix3 -D_x D_z D_y 
 	local n = AlecDimension_create "radius" f #([0, 0, 0], [50, 0, 0]) offset:90.0
 	local ca = AlecDimension_data n
 	local st = AlecDimension_standard()
-	local sz = AlecDimension_sizes st ca
+	local sz = AlecDimension_sizes st
 	local axes = AlecDimension_planeAxes (normalize f.row3)
 	for a = 5 to 355 by 25 do
 	(

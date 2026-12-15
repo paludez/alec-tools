@@ -16,6 +16,11 @@ global MCT_matches = fn matches item values = (for i = 1 to values.count by 2 wh
 	T_check "reused preset found by name" (AlecCreate_findMaterial "Metal shiny" == b1.material)
 	b1.material.name = "Metal shiny 2"
 	T_check "renamed preset: a new one is made" (AlecCreate_preset "Metal shiny" != b1.material)
+	local bc = Box pos:[0, 0, 100] material:(AlecCreate_preset "Metal shiny")
+	local copy = AlecCreate_preset "Metal shiny" fresh:true
+	T_check "fresh preset is a new one" (copy != bc.material and MCT_matches copy (AlecCreate_presets())[4][2])
+	T_check "fresh preset gets a free name" (copy.name == "Metal shiny 3")
+	delete bc
 	T_check "unknown name finds nothing" (AlecCreate_findMaterial "No such material xyz" == undefined)
 
 	local b2 = Box pos:[100, 0, 0]

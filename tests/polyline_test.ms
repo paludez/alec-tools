@@ -184,7 +184,7 @@ AlecPolyline_reset()
 T_check "pa: needs the start point" ((AlecTools_ptSend "pa") != "")
 AlecTools_ptSend "0,0"
 AlecTools_ptSend "pa"
-AlecTools_ptPickLine (PL_screen [60, -17.3205, 20]) #para
+AlecTools_ptPickLine (PL_screen [60, -17.3205, 20]) [0, 0, 0] false
 T_check "pa: held along the clicked edge" (AlecTools_pt.sub == undefined and AlecTools_pt.lockDir != undefined \
 	and abs (abs (dot AlecTools_pt.lockDir [cos 30, sin 30, 0]) - 1) < 0.001)
 T_check "bb: the center, 3D as it is" (AlecTools_pt.options.mode = #threeD; T_near (AlecTools_ptBboxPoint PL_box) [50, 0, 10])
@@ -200,14 +200,64 @@ AlecTools_ptSend "i"
 AlecTools_ptPickInt (PL_screen [60, -17.3205, 20]) [0, 0, 0] false
 AlecTools_ptPickInt (PL_screen [67.3205, 10, 20]) [0, 0, 0] false
 T_check "i: 2 edges meet at their corner, on the plane" (AlecTools_pt.points.count == 2 and T_near AlecTools_pt.points[2] [77.3205, -7.3205, 0])
+global PL_snaps = snapMode.active
 AlecTools_ptSend "x"
-T_check "x: snaps off during the pick" (AlecTools_pt.sub == #ext and not snapMode.active)
-AlecTools_ptPickLine (PL_screen [73.8564, -9.3205, 20]) #ext
+T_check "x: the pick started, snaps kept for 2 points" (AlecTools_pt.sub == #ext and snapMode.active == PL_snaps)
+AlecTools_ptPickLine (PL_screen [73.8564, -9.3205, 20]) [0, 0, 0] false
 T_check "x: held from the nearer end" (AlecTools_pt.sub == undefined and T_near AlecTools_pt.fromBase [77.3205, -7.3205, 0] \
 	and abs (abs (dot AlecTools_pt.lockDir [cos 30, sin 30, 0]) - 1) < 0.001)
 AlecTools_ptSend "10"
 T_check "x: a number goes on past the end" (T_near AlecTools_pt.points[3] [85.9808, -2.3205, 0] and AlecTools_pt.fromBase == undefined and AlecTools_pt.lockDir == undefined)
+-- fc on the box's top, pp from its center onto an edge
+AlecTools_pt.options.mode = #threeD
+AlecTools_ptSend "fc"
+T_check "fc: snaps off during the pick" (AlecTools_pt.sub == #fc and not snapMode.active)
+AlecTools_ptPickFaceCenter (PL_screen [50, 0, 20])
+T_check "fc: the top's center, 3D as it is; snaps back" (AlecTools_pt.sub == undefined and AlecTools_pt.points.count == 4 \
+	and T_near AlecTools_pt.points[4] [50, 0, 20] and snapMode.active == PL_snaps)
+AlecTools_pt.options.mode = #twoD
+AlecTools_ptSend "pp"
+AlecTools_ptPickLine (PL_screen [60, -17.3205, 20]) [0, 0, 0] false
+T_check "pp: the foot on the clicked edge" (AlecTools_pt.points.count == 5 and T_near AlecTools_pt.points[5] [60, -17.3205, 20])
 delete PL_box
+AlecPolyline_reset()
+
+-- pa, x, pp with a line of 2 points (snapped clicks); ac, av
+AlecTools_pt.options.mode = #twoD
+T_check "pp: needs the start point" ((AlecTools_ptSend "pp") != "")
+AlecTools_ptSend "0,0"
+AlecTools_ptSend "pa"
+AlecTools_ptPickLine [0, 0] [0, 0, 0] true
+AlecTools_ptPickLine [0, 0] [10, 10, 0] true
+T_check "pa: held along 2 points" (AlecTools_pt.sub == undefined and AlecTools_pt.lockDir != undefined \
+	and abs (abs (dot AlecTools_pt.lockDir (normalize [1, 1, 0])) - 1) < 0.001)
+AlecTools_ptUnhold()
+AlecTools_ptSend "x"
+AlecTools_ptPickLine [0, 0] [10, 20, 0] true
+AlecTools_ptPickLine [0, 0] [20, 20, 0] true
+AlecTools_ptSend "5"
+T_check "x from 2 points: on past the 2nd" (T_near AlecTools_pt.points[2] [25, 20, 0])
+AlecTools_ptSend "pp"
+AlecTools_ptPickLine [0, 0] [40, 0, 0] true
+AlecTools_ptPickLine [0, 0] [40, 50, 0] true
+T_check "pp from 2 points: the foot from the last point" (AlecTools_pt.sub == undefined and T_near AlecTools_pt.points[3] [40, 20, 0])
+AlecTools_ptSend "ac"
+AlecTools_ptPickCenter [70, 50, 0]
+AlecTools_ptPickCenter [50, 70, 0]
+T_check "ac: 2 points are not enough" ((AlecTools_ptSend "") != "" and AlecTools_pt.sub == #ac)
+AlecTools_ptPickCenter [30, 50, 0]
+T_check "ac on 3 points: the center" ((AlecTools_ptSend "") == "" and AlecTools_pt.sub == undefined and T_near AlecTools_pt.points[4] [50, 50, 0])
+AlecTools_ptSend "ac"
+for a in #(0, 50, 130, 200, 300) do AlecTools_ptPickCenter ([10 * cos a, 10 * sin a, 0] + [-20, 10, 0])
+T_check "ac on 5 points: the center" ((AlecTools_ptSend "") == "" and T_near AlecTools_pt.points[5] [-20, 10, 0])
+AlecTools_ptSend "av"
+for p in #([0, 0, 0], [30, 0, 0], [0, 30, 0], [30, 30, 0]) do AlecTools_ptPickCenter p
+T_check "av: the average" ((AlecTools_ptSend "") == "" and T_near AlecTools_pt.points[6] [15, 15, 0])
+global PL_m = (rotateXMatrix 40) * (transMatrix [5, 5, 5])
+global PL_fit = AlecTools_circleFit (for a in #(10, 80, 150, 220, 290) collect [12 * cos a, 12 * sin a, 0] * PL_m)
+T_check "circle fit: 5 points of a tilted circle" (T_near PL_fit[1] [5, 5, 5] and abs (PL_fit[2] - 12) < 0.001 \
+	and abs (abs (dot PL_fit[3] PL_m.row3) - 1) < 0.001)
+T_check "circle fit: points on one line" (AlecTools_circleFit #([0, 0, 0], [1, 1, 0], [3, 3, 0], [7, 7, 0]) == undefined)
 AlecPolyline_reset()
 
 -- Top, Front, Left: the drawing plane in the UCS in use (3 points, turned 90 around Z, at [100,0,0]); the UCS stays

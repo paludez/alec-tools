@@ -60,7 +60,7 @@ rt.O_texts = '|'.join(_texts)
 rt.O_missing = '|'.join(_missing)
 _m.deleteLater()
 "
-T_check "Settings menu: sections and items" (O_texts == "Alec Tools|Settings - Alec Tools|Settings - Overlays|Settings - Icon Browser|Tools|Dimension - Settings|Max|Settings - Max Settings")
+T_check "Settings menu: sections and items" (O_texts == "Alec Tools|Settings - Alec Tools|Settings - Overlays|Settings - Icon Browser|Max|Settings - Max Settings")
 T_check ("every default button is real (missing: " + O_missing + ")") (O_missing == "")
 
 -- a label is drawn on a solid black box, padded by AlecTools_labelOutline (read from the viewport's pixels; its image is upside down)

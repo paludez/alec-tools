@@ -41,6 +41,7 @@ COLORS = {
     "ok": "#7fd36b",
     "error": "#e06060",
     "result": "#f0c040",     # a result line, the pick tag
+    "typed": "#ffa028",      # a typed or overridden value, as AlecTools_typedColor (lib/overlay.ms)
     "dark_text": "#202020",  # text on a light fill (the pick tag, a hovered OK)
 }
 # the colors of Max's transform gizmo, and the one for all three axes
@@ -860,6 +861,14 @@ def chip_grid(buttons, columns):
     return grid
 
 
+# a button with its tooltip; slot runs on a click
+def button(text, tip, slot):
+    b = QtWidgets.QPushButton(text)
+    b.setToolTip(tip)
+    b.clicked.connect(lambda c: slot())
+    return b
+
+
 # the one on / off look: a small box, blue when on, the text beside it
 def switch(text, checked):
     box = QtWidgets.QCheckBox(text)
@@ -1063,9 +1072,7 @@ class Caddy(QtWidgets.QFrame):
 
     # a wide button on its own row
     def add_button(self, label, text, tip, slot):
-        b = QtWidgets.QPushButton(text)
-        b.setToolTip(tip)
-        b.clicked.connect(lambda c: slot())
+        b = button(text, tip, slot)
         self.add_row(label, b)
         return b
 

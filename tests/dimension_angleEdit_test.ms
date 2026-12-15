@@ -56,9 +56,9 @@ for pair in #(#(#angle, D_ea), #(#radius, D_er)) do
 	AlecDimension_editOpen #(pair[2])
 	python.ExecuteFile (AlecTools_path "tools/dimension/dimensionCaddy.py")
 	python.Execute "import AlecTools_caddy as _c\n_d = _c.open_caddies()[0]\n_d.styles_button.click()\n[r for r in _d.style_rows if r.key == 'textHeight'][0].field.enter(9.0)"
-	T_check ("edit caddy " + pair[1] as string) (findItem (AlecDimension_data pair[2]).overridesOn "textHeight" > 0)
+	T_check ("edit caddy " + pair[1] as string) (hasDictValue (D_overrides pair[2]) "textHeight")
 	AlecTools_closeCaddy()
-	T_check ("edit caddy cancel " + pair[1] as string) ((AlecDimension_data pair[2]).overridesOn.count == 0)
+	T_check ("edit caddy cancel " + pair[1] as string) ((D_overrides pair[2]).keys.count == 0)
 )
 
 -- Face view: the text turns to the view's eye and reads left to right there
@@ -82,19 +82,17 @@ AlecDimension_write D_fa (AlecDimension_facedState (AlecDimension_stateOf D_fa) 
 T_check "face view: an angle faces a tilted view" (D_facing D_fa (AlecDimension_toEye (inverse D_persp)) >= 2)
 viewport.setType #view_top
 
--- Match style: style, overrides, sizes and text turn copied, across kinds; the points stay
+-- Match style: style, overrides and text turn copied, across kinds; the points stay
 global D_src = D_linear [100, 0, 0] 20
 global D_srcCa = AlecDimension_data D_src
 D_srcCa.overrides = AlecDimension_toJson (Dictionary #string #("endType", "dot"))
-D_srcCa.overridesOn = #("endType")
-D_srcCa.textMult = 2.0
 D_srcCa.textTilt = 30.0
 global D_mt = AlecDimension_create "radius" (transMatrix [0, 300, 0]) #([0, 0, 0], D_p 0 50) offset:25.0
 AlecDimension_editOpen #(D_mt)
 AlecDimension_session.pending = AlecDimension_matchedStates AlecDimension_session.pending (AlecDimension_stateOf D_src)
 AlecDimension_editAccept()
 global D_mtCa = AlecDimension_data D_mt
-T_check "match: copied" (D_mtCa.overridesOn as string == #("endType") as string and D_mtCa.textMult == 2.0 and D_mtCa.textTilt == 30.0 and (AlecDimension_fromJson D_mtCa.overrides)["endType"] == "dot")
+T_check "match: copied" (D_mtCa.textTilt == 30.0 and (AlecDimension_fromJson D_mtCa.overrides)["endType"] == "dot")
 T_check "match: own kind and points kept" (D_mtCa.dimKind == "radius" and T_near (length D_mtCa.pts[2]) 50 and T_near D_mtCa.offset 25)
 AlecDimension_session = undefined
 global D_sourceOk = fn sourceOk = (AlecDimension_editOpen #(D_mt); local r = #(AlecDimension_isSource D_src, AlecDimension_isSource D_mt); AlecDimension_session = undefined; r)

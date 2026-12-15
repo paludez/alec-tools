@@ -29,7 +29,7 @@ T_check "run create: the panel on Create meanwhile, then back on Modify" (D_pane
 AlecTools_forgetSettings()
 select D_e
 D_seen = #()
-D_later 700 "AlecTools_caddy.open_caddies()[0].multipliers['lineMult'].enter(3.0)"
+D_later 700 "AlecTools_caddy.open_caddies()[0].rotate.enter(30.0)"
 D_later 900 "rt.AlecDimension_editPick(rt.Name('moveOffset'))"
 D_later 1700 "rt.D_note()"
 D_later 1900 "rt.execute('max select')"
@@ -38,7 +38,7 @@ D_later 2800 "AlecTools_caddy.open_caddies()[0].ok()"
 AlecDimension_run #linear
 T_check "run edit: the Offset button runs the pick" (D_seen.count == 2 and D_seen[1][1] and D_seen[1][2] == #moveOffset)
 T_check "run edit: a cancelled pick keeps the caddy" (D_seen.count == 2 and not D_seen[2][1])
-T_check "run edit: OK ends and keeps" (AlecDimension_session == undefined and AlecTools_caddyOpen == "" and (AlecDimension_data D_e).lineMult == 3.0 and not D_e.isFrozen)
+T_check "run edit: OK ends and keeps" (AlecDimension_session == undefined and AlecTools_caddyOpen == "" and (AlecDimension_data D_e).textRotate == 30.0 and not D_e.isFrozen)
 clearSelection()
 
 -- Continue: the edit picks an end, then the create command chains from it (a real run, the clicks given by timers)

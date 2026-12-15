@@ -61,7 +61,7 @@ DEFAULTS = {
         group("Measure"),
         "Measure", "MeasureGap", "MeasureClearance", "MeasureAngle", "MeasureBBox",
         group("Dimension"),
-        "DimensionLinear", "DimensionBaseline", "DimensionAngle", "DimensionRadius",
+        "DimensionLinear", "DimensionBaseline", "DimensionAngle", "DimensionRadius", "DimensionSettings",
         group("Material"),
         "CreatePopup", "SME_GetFromSelection", "MatchMaterial", "SelectSameMaterial", "SmeWire",
         group("Layer"),
@@ -120,7 +120,6 @@ MENUS = {
     ]},
     "SettingsMenu": {"title": "Settings", "icon": "Configuration_24.png", "items": [
         {"title": "Alec Tools", "section": True, "items": ["EditToolbar", "OverlaySettings", "IconBrowser"]},
-        {"title": "Tools", "section": True, "items": ["DimensionSettings"]},
         {"title": "Max", "section": True, "items": ["MaxSettings"]},
     ]},
 }

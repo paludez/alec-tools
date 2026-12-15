@@ -33,10 +33,14 @@ PICK_PROMPTS = {
     "mid": "Mid: click point {0} of 2",
     "base": "From: click the base point",
     "bbox": "BBox center: click an object",
-    "para": "Parallel: click an edge or a straight spline segment",
+    "para": "Parallel: click an edge or a straight spline segment, or 2 points",
     "fraction": "Fraction {v}: click point {0} of 2",
     "int": "Intersection: line {0} of 2: click an edge, or 2 points",
-    "ext": "Extension: click an edge or a straight spline segment, near the end it goes on from",
+    "ext": "Extension: click an edge near the end it goes on from, or 2 points (it goes on past the 2nd)",
+    "pp": "Perpendicular to: click an edge or a straight spline segment, or 2 points",
+    "ac": "Arc center: click point {0} on the circle (3 at least), Enter or right click: done",
+    "av": "Average: click point {0}, Enter or right click: done",
+    "fc": "Face center: click a face",
     "filter": "Filter .{f}: click point {0} of 2 ({F} from the 1st, the rest from the 2nd)",
 }
 # the UCS buttons: AlecTools_ucsKind: key sent; the UCS picks are these kinds

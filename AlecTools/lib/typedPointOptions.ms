@@ -1,9 +1,51 @@
 -- The point options and the command line's side of the typed points (typedPoint.ms), shared by the command-line tools (Polyline):
---   picks of a point (m Mid, f From, bb BBox, fr Fraction, i Intersection, .x .y .z .xy .xz .yz filters), of a direction (pa
---   Parallel, x Extension) and of the UCS (E a face, N 3 points); the drawing (the points, the live segment, the picks, the grid,
+--   picks of a point (m Mid, f From, bb BBox, fr Fraction, i Intersection, pp Perpendicular onto a line, ac a circle's center,
+--   av an average, fc a face's center, .x .y .z .xy .xz .yz filters), of a direction (pa Parallel, x Extension) and of the UCS
+--   (E a face, N 3 points); i, pa, x, pp take a line as an edge or 2 points; the drawing (the points, the live segment, the picks, the grid,
 --   the held ray); what the command line calls (AlecTools_ptSend, the mode, Ortho / Polar, plane and words setters, the right click)
 --   and a viewport click (AlecTools_ptClick). The tool is called back through AlecTools_pt's functions.
 -- Named to load after typedPoint.ms, pickLines.ms, nodes.ms, overlay.ms and settings.ms.
+
+-- i, pa, x, pp: the pick takes a line, an edge or 2 points
+fn AlecTools_ptLinePick = (findItem #(#int, #para, #ext, #pp) AlecTools_pt.sub) > 0
+
+-- ac, av: the pick takes points until Enter or a right click
+fn AlecTools_ptCenterPick = AlecTools_pt.sub == #ac or AlecTools_pt.sub == #av
+
+fn AlecTools_ptAverage pts = (local s = [0, 0, 0]; for p in pts do s += p; s / pts.count)
+
+-- ac, av: the point pts give (av: their average, ac: the center of the circle nearest to them), or a String saying why none
+fn AlecTools_ptCenterOf pts =
+(
+	local c = if AlecTools_pt.sub == #av or pts.count < 3 then undefined else AlecTools_circleFit pts
+	if AlecTools_pt.sub == #av and pts.count == 0 then "Average: click a point first"
+	else if AlecTools_pt.sub == #av then AlecTools_ptAverage pts
+	else if pts.count < 3 then "Arc center: 3 points at least"
+	else if c == undefined then "The points are on one line"
+	else c[1]
+)
+
+-- ac: the circle c (AlecTools_circleFit) drawn as 48 segments
+fn AlecTools_ptAddCircle ov c =
+(
+	local m = matrixFromNormal c[3]
+	local pts = for i = 0 to 48 collect c[1] + (m.row1 * (cos (i * 7.5)) + m.row2 * (sin (i * 7.5))) * c[2]
+	for i = 2 to pts.count do append ov.lines #(pts[i - 1], pts[i], white)
+)
+
+-- ac, av: the clicks and the mouse's point (pts), the point they give, a line to it from last; ac its circle, av the path
+fn AlecTools_ptAddCenters ov pts last =
+(
+	for i = 1 to pts.count - 1 do append ov.points #(pts[i], white)
+	local c = AlecTools_ptCenterOf pts
+	if AlecTools_pt.sub == #av then AlecTools_addPickPath ov pts white
+	else if not isKindOf c String do AlecTools_ptAddCircle ov (AlecTools_circleFit pts)
+	if not isKindOf c String do
+	(
+		append ov.points c
+		if last != undefined do append ov.lines #(last, c)
+	)
+)
 
 -- the drawing: the segments so far, the live one with its length, the points; a D pick's points, an F pick's face
 fn AlecTools_ptBuildOverlay =
@@ -31,11 +73,12 @@ fn AlecTools_ptBuildOverlay =
 		if last != undefined do append ov.lines #(last, mid)
 	)
 	if AlecTools_pt.sub == #base and c != undefined do append ov.points #(c, white)
-	if AlecTools_pt.sub == #int and c != undefined do
+	if (AlecTools_ptLinePick()) and c != undefined do
 	(
 		for l in AlecTools_pt.intLines do append ov.lines #(l[1], l[2], white)
 		for p in AlecTools_pt.subPoints do (append ov.points #(p, white); AlecTools_addPickPath ov #(p, c) white)
 	)
+	if (AlecTools_ptCenterPick()) and c != undefined do AlecTools_ptAddCenters ov (AlecTools_pt.subPoints + #(c)) last
 	if AlecTools_pt.sub == #filter and c != undefined and AlecTools_pt.subPoints.count > 0 do
 	(
 		local p = AlecTools_ptFiltered AlecTools_pt.subPoints[1] c
@@ -49,7 +92,7 @@ fn AlecTools_ptBuildOverlay =
 		append ov.points #(AlecTools_pt.fromBase, white)
 		AlecTools_addPickPath ov #(AlecTools_pt.fromBase, c) white
 	)
-	if AlecTools_pt.sub == #bbox and AlecTools_pt.hoverPoint != undefined do
+	if (AlecTools_pt.sub == #bbox or AlecTools_pt.sub == #fc) and AlecTools_pt.hoverPoint != undefined do
 	(
 		append ov.points AlecTools_pt.hoverPoint
 		if last != undefined do append ov.lines #(last, AlecTools_pt.hoverPoint)
@@ -82,7 +125,7 @@ fn AlecTools_ptDrawRay o dir =
 -- the drawing plane's grid around the mouse (not during a UCS pick), the overlay, the ray, the UCS's axes
 fn AlecTools_ptDraw = if AlecTools_pt.overlay != undefined do
 (
-	if AlecTools_pt.sub == undefined or (findItem #(#mid, #fraction, #base, #int, #filter) AlecTools_pt.sub) > 0 do
+	if AlecTools_pt.sub == undefined or (findItem #(#mid, #fraction, #base, #int, #filter, #para, #ext, #pp, #ac, #av) AlecTools_pt.sub) > 0 do
 	(
 		local plane = AlecTools_ucsDrawFrame through:(AlecTools_ptLastPoint())
 		AlecTools_drawPlaneGrid plane (if AlecTools_pt.cursor != undefined then AlecTools_pt.cursor else plane.row4)
@@ -117,22 +160,36 @@ fn AlecTools_ptBboxPoint node =
 	AlecTools_ptOnPlane c (AlecTools_ucsDrawFrame through:(AlecTools_ptLastPoint())) (AlecTools_pt.options.mode == #threeD)
 )
 
--- i: a click takes the edge under the mouse unless it snapped or a line's 1st point is down
-fn AlecTools_ptIntEdgeAt viewPt snapped =
+-- fc: the center of the polygon under viewPt (its corners' average), onto the drawing plane through the last point (3D: as it
+-- is); undefined for none
+fn AlecTools_ptFaceCenter viewPt =
+(
+	local f = AlecTools_faceAt viewPt
+	if f != undefined do
+	(
+		local m = f[3]
+		local corners = for v in (meshop.getVertsUsingFace m (meshop.getPolysUsingFace m #{f[2]})) collect getVert m v
+		AlecTools_ptOnPlane (AlecTools_ptAverage corners) (AlecTools_ucsDrawFrame through:(AlecTools_ptLastPoint())) (AlecTools_pt.options.mode == #threeD)
+	)
+)
+
+-- i, pa, x, pp: a click takes the edge under the mouse unless it snapped or a line's 1st point is down
+fn AlecTools_ptLineEdgeAt viewPt snapped =
 	if snapped or AlecTools_pt.subPoints.count > 0 then undefined else AlecTools_lineAt viewPt AlecTools_linePickPixels
 
--- what a pick shows under the mouse: E the face, pa, x, i the line, bb the center
+-- what a pick shows under the mouse: E the face, i, pa, x, pp the line a click takes, bb the center, fc the face and its center
 fn AlecTools_ptHover viewPt = case AlecTools_pt.sub of
 (
 	#face: AlecTools_pt.faceLines = AlecTools_hitOutline (AlecTools_surfaceAt viewPt) viewPt
-	#para: AlecTools_pt.hoverLine = AlecTools_lineAt viewPt AlecTools_linePickPixels
-	#ext: AlecTools_pt.hoverLine = AlecTools_lineAt viewPt AlecTools_linePickPixels
-	#int: AlecTools_pt.hoverLine = AlecTools_ptIntEdgeAt viewPt AlecTools_pt.mouse[3]
+	#fc: (
+		AlecTools_pt.faceLines = AlecTools_hitOutline (AlecTools_surfaceAt viewPt) viewPt
+		AlecTools_pt.hoverPoint = AlecTools_ptFaceCenter viewPt
+	)
 	#bbox: (
 		local node = AlecTools_objectAt viewPt
 		AlecTools_pt.hoverPoint = if node == undefined then undefined else AlecTools_ptBboxPoint node
 	)
-	default: ()
+	default: if AlecTools_ptLinePick() do AlecTools_pt.hoverLine = AlecTools_ptLineEdgeAt viewPt AlecTools_pt.mouse[3]
 )
 
 fn AlecTools_ptTrack viewPt worldPt snapped =
@@ -171,7 +228,7 @@ fn AlecTools_ptRetrack =
 	AlecTools_ptShow()
 )
 
--- out of a pick, snaps back after E, pa or x turned them off
+-- out of a pick, snaps back after E or fc turned them off
 fn AlecTools_ptLeaveSub =
 (
 	AlecTools_snapsBack()
@@ -189,7 +246,7 @@ fn AlecTools_ptStartSub kind =
 (
 	AlecTools_ptLeaveSub()
 	AlecTools_pt.sub = kind
-	if (findItem #(#face, #para, #ext) kind) > 0 do AlecTools_snapsOff()
+	if kind == #face or kind == #fc do AlecTools_snapsOff()
 	""
 )
 
@@ -242,11 +299,11 @@ fn AlecTools_ptSetFraction text =
 	)
 )
 
--- i: a click is a line's point (a snap, the 2nd point of a line, or off any edge) or the edge under the mouse; the 2nd line meets
--- the 1st at the next point
-fn AlecTools_ptPickInt viewPt p snapped =
+-- i, pa, x, pp: a click is a line's point (a snap, the 2nd point of a line, or off any edge) or the edge under the mouse; the
+-- line #(a, b) once it is whole, else undefined
+fn AlecTools_ptLineFromClick viewPt p snapped =
 (
-	local l = AlecTools_ptIntEdgeAt viewPt snapped
+	local l = AlecTools_ptLineEdgeAt viewPt snapped
 	local pts = AlecTools_pt.subPoints
 	if l == undefined do
 	(
@@ -254,6 +311,13 @@ fn AlecTools_ptPickInt viewPt p snapped =
 		else if distance p pts[1] < AlecTools_tiny then AlecTools_hint "The same point as the first"
 		else (l = #(pts[1], p); AlecTools_pt.subPoints = #())
 	)
+	l
+)
+
+-- i: the 2nd line meets the 1st at the next point
+fn AlecTools_ptPickInt viewPt p snapped =
+(
+	local l = AlecTools_ptLineFromClick viewPt p snapped
 	if l != undefined do append AlecTools_pt.intLines l
 	local lines = AlecTools_pt.intLines
 	if lines.count == 2 do
@@ -264,11 +328,11 @@ fn AlecTools_ptPickInt viewPt p snapped =
 	)
 )
 
--- x: the next point held on the line a b past its end nearer to viewPt, laid onto the drawing plane (3D: as it is); "" when
--- taken, else why not
+-- x: the next point held on the line a b past its end nearer to viewPt (undefined: past b), laid onto the drawing plane (3D: as
+-- it is); "" when taken, else why not
 fn AlecTools_ptExtFrom a b viewPt =
 (
-	local ends = if AlecTools_screenDistance viewPt b b > AlecTools_screenDistance viewPt a a then #(b, a) else #(a, b)
+	local ends = if viewPt != undefined and AlecTools_screenDistance viewPt b b > AlecTools_screenDistance viewPt a a then #(b, a) else #(a, b)
 	local plane = AlecTools_ucsDrawFrame through:(AlecTools_ptLastPoint())
 	local keep = AlecTools_pt.options.mode == #threeD
 	a = AlecTools_ptOnPlane ends[1] plane keep
@@ -316,13 +380,51 @@ fn AlecTools_ptParaTo a b =
 	else (AlecTools_ptLeaveSub(); AlecTools_ptHoldDir (normalize d) "Parallel")
 )
 
--- pa, ext (kind #para, #ext): the edge or straight spline segment under viewPt
-fn AlecTools_ptPickLine viewPt kind =
+-- pp: the foot of the perpendicular from the last point onto the line a b, laid onto the drawing plane (3D: as it is), is the
+-- next point; "" when taken, else why not
+fn AlecTools_ptPerpTo a b =
 (
-	local l = AlecTools_lineAt viewPt AlecTools_linePickPixels
-	local why = if l == undefined then "No edge or straight spline segment there"
-		else if kind == #para then AlecTools_ptParaTo l[1] l[2] else AlecTools_ptExtFrom l[1] l[2] viewPt
+	local last = AlecTools_ptLastPoint()
+	local plane = AlecTools_ucsDrawFrame through:last
+	local keep = AlecTools_pt.options.mode == #threeD
+	a = AlecTools_ptOnPlane a plane keep
+	local d = (AlecTools_ptOnPlane b plane keep) - a
+	if length d < AlecTools_tiny then "The line is across the drawing plane"
+	else (AlecTools_ptAddFromPick (a + d * ((dot (last - a) d) / (dot d d))) "pp"; "")
+)
+
+-- pa, x, pp: a click toward the line (an edge, or 2 points; x from 2 points goes on past the 2nd), then the pick's use of it
+fn AlecTools_ptPickLine viewPt p snapped =
+(
+	local byPoints = AlecTools_pt.subPoints.count > 0
+	local l = AlecTools_ptLineFromClick viewPt p snapped
+	local why = if l == undefined then ""
+		else if AlecTools_pt.sub == #para then AlecTools_ptParaTo l[1] l[2]
+		else if AlecTools_pt.sub == #ext then AlecTools_ptExtFrom l[1] l[2] (if byPoints then undefined else viewPt)
+		else AlecTools_ptPerpTo l[1] l[2]
 	if why != "" do AlecTools_hint why
+)
+
+-- ac, av: a click's point p
+fn AlecTools_ptPickCenter p =
+(
+	local pts = AlecTools_pt.subPoints
+	if pts.count > 0 and distance p pts[pts.count] < AlecTools_tiny then AlecTools_hint "The same point as the last"
+	else append AlecTools_pt.subPoints p
+)
+
+-- ac, av ended (Enter, right click): the point the clicks give is the next point; "" when taken, else why not
+fn AlecTools_ptEndCenter =
+(
+	local c = AlecTools_ptCenterOf AlecTools_pt.subPoints
+	if isKindOf c String then c else (AlecTools_ptAddFromPick c (toLower (AlecTools_pt.sub as string)); "")
+)
+
+-- fc: the center of the face under viewPt is the next point
+fn AlecTools_ptPickFaceCenter viewPt =
+(
+	local c = AlecTools_ptFaceCenter viewPt
+	if c == undefined then AlecTools_hint "No face there" else AlecTools_ptAddFromPick c "fc"
 )
 
 -- F: the face under viewPt sets the UCS
@@ -356,6 +458,7 @@ fn AlecTools_ptCommand cmd word = case cmd of
 	#filter: (AlecTools_ptStartSub cmd; AlecTools_pt.filter = substring word 2 -1; "")
 	#world: AlecTools_ptSetWorld()
 	#para: if AlecTools_pt.points.count == 0 then "Parallel: after the start point" else AlecTools_ptStartSub cmd
+	#pp: if AlecTools_pt.points.count == 0 then "Perpendicular to: after the first point" else AlecTools_ptStartSub cmd
 	#base: (AlecTools_ptUnhold(); AlecTools_ptStartSub cmd)
 	default: AlecTools_ptStartSub cmd
 )
@@ -400,7 +503,8 @@ fn AlecTools_ptSend text =
 	AlecTools_pt.typed = undefined
 	local parsed = AlecTools_ptParse text
 	local shown = if AlecTools_pt.fromBase != undefined and AlecTools_pt.lockDir == undefined and parsed[1] != #command then "from " + text else text
-	local why = if (trimLeft text) == "" then (AlecTools_pt.finishFn(); "")
+	local why = if (trimLeft text) == "" and AlecTools_ptCenterPick() then AlecTools_ptEndCenter()
+		else if (trimLeft text) == "" then (AlecTools_pt.finishFn(); "")
 		else if parsed[1] == #command then AlecTools_pt.commandFn parsed[2] parsed[3]
 		else if AlecTools_pt.sub != undefined then "Finish or right click the pick first"
 		else if AlecTools_pt.fractionAsked then AlecTools_ptSetFraction text
@@ -471,6 +575,12 @@ fn AlecTools_ptRightClick =
 	local caddy = python.import "AlecTools_caddy"
 	if caddy.key_down caddy.VK_ESCAPE then AlecTools_pt.cancelFn()
 	else if (caddy.tell_open "enter_typed") == true then ()
+	else if AlecTools_ptCenterPick() and AlecTools_pt.subPoints.count > 0 then
+	(
+		local why = AlecTools_ptEndCenter()
+		if why != "" do (AlecTools_hint why; AlecTools_ptLeaveSub())
+		AlecTools_ptRetrack()
+	)
 	else if AlecTools_pt.sub != undefined or AlecTools_ptAsked() != "" then (AlecTools_ptLeaveSub(); AlecTools_ptUnhold(); AlecTools_ptRetrack())
 	else AlecTools_pt.finishFn()
 )
@@ -487,9 +597,13 @@ fn AlecTools_ptClick viewPt worldPt snapped =
 		#fraction: AlecTools_ptPickMid AlecTools_pt.cursor
 		#base: AlecTools_ptPickFrom AlecTools_pt.cursor
 		#bbox: AlecTools_ptPickBBox viewPt
-		#para: AlecTools_ptPickLine viewPt #para
-		#ext: AlecTools_ptPickLine viewPt #ext
+		#para: AlecTools_ptPickLine viewPt AlecTools_pt.cursor snapped
+		#ext: AlecTools_ptPickLine viewPt AlecTools_pt.cursor snapped
+		#pp: AlecTools_ptPickLine viewPt AlecTools_pt.cursor snapped
 		#int: AlecTools_ptPickInt viewPt AlecTools_pt.cursor snapped
+		#ac: AlecTools_ptPickCenter AlecTools_pt.cursor
+		#av: AlecTools_ptPickCenter AlecTools_pt.cursor
+		#fc: AlecTools_ptPickFaceCenter viewPt
 		#filter: AlecTools_ptPickFilter AlecTools_pt.cursor
 		#three: AlecTools_ptPickThree AlecTools_pt.cursor
 		default: (

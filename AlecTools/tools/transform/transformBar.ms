@@ -1,9 +1,9 @@
 -- Transform - Move / Rotate / Scale Bar: AutoCAD's MOVE, ROTATE, SCALE and COPY in Max, with Polyline's command line
 -- (lib/AlecTools_commandBar.py) along the bottom of the active viewport. The selected objects follow the mouse from a base point,
 -- made in one undo. V, O, L (or the mode chips, or another mode's macro) switch the mode, the base kept.
---   Base point: a click (snaps: S), typed coordinates (10,15 / 10,15,5) or a point option (m, f, bb, fr, i, x, filters).
+--   Base point: a click (snaps: S), typed coordinates (10,15 / 10,15,5) or a point option (m, f, bb, fr, i, x, ac, av, fc, filters).
 --   Move: the second point, a click, typed (@10,15[,5] or @10<45 from the base, 10 = that far toward the mouse, 10,15 absolute),
---   a point option, Ortho / Polar, <45 an angle lock, pa Parallel (along a clicked edge or straight spline segment).
+--   a point option (pp too), Ortho / Polar, <45 an angle lock, pa Parallel (along an edge, a straight spline segment or 2 points).
 --   Rotate: about the base, around the drawing plane's normal: a typed angle (degrees, counterclockwise) or a point (its angle from
 --   the plane's X); pa: turned by the line's angle. Scale: uniform about the base: a typed factor (2, 0.5, 1/3) or a point (its
 --   distance in system units, as AutoCAD). K Reference (also before the base): 2 points give the old angle, then the new one.

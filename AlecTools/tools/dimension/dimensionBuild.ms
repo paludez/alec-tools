@@ -18,8 +18,8 @@ global AlecDimension_def = attributes "AlecDimension" version:1 attribID:#(0x5a1
 		offset type:#float default:0.0               -- linear: Y of the dimension line; angle: arc radius; radius: center to text;
 		                                             --   ordinate: Y of the base line; baseline: Y of the first line
 		direction type:#integer default:1            -- linear: 1 aligned, 2 X, 3 Y (the plane's axes); angle: which of the 4
-		overrides type:#string default:"{}"          -- JSON of style values set on this dimension
-		overridesOn type:#stringTab tabSizeVariable:true  -- the override keys in use
+		overrides type:#string default:"{}"          -- JSON of the style values this dimension overrides
+		overridesOn type:#stringTab tabSizeVariable:true  -- unused, kept so files made before them still load (also the 3 below)
 		lineMult type:#float default:1.0
 		endMult type:#float default:1.0
 		textMult type:#float default:1.0
@@ -133,30 +133,31 @@ fn AlecDimension_fromJson s = if s == "" then Dictionary #string else AlecDimens
 
 -- styles
 
--- the built-in "Standard" style; lengths in system units (cm), the text height is TextPlus size (line height)
+-- the built-in "Standard" style, sized for 30-60 cm objects; lengths in system units (cm), the text height is TextPlus size (line height)
 fn AlecDimension_standard =
 (
 	local d = Dictionary #string
-	d["extOffset"] = 1.5        -- DIMEXO: gap from the measured point to the extension line
-	d["extBeyond"] = 2.5        -- DIMEXE: extension line past the dimension line
+	d["extOffset"] = 0.5        -- DIMEXO: gap from the measured point to the extension line
+	d["extBeyond"] = 1.0        -- DIMEXE: extension line past the dimension line
 	d["hideExt1"] = false
 	d["hideExt2"] = false
 	d["lineBeyond"] = 0.0       -- DIMDLE: dimension line past the extension lines (ticks only)
 	d["endType"] = "tick"       -- arrow, tick, dot, none
-	d["endSize"] = 3.0          -- DIMASZ
-	d["textGap"] = 1.5          -- DIMGAP
+	d["endSize"] = 1.2          -- DIMASZ
+	d["textGap"] = 0.6          -- DIMGAP
 	d["textPos"] = "above"      -- above, below, centered (the line is broken around the text)
 	d["font"] = "Arial"
-	d["textHeight"] = 7.0
+	d["textHeight"] = 2.0
 	d["widthScale"] = 100.0     -- percent
 	d["kerning"] = 0.0
-	d["lineThick"] = 0.25
-	d["endThick"] = 0.5
+	d["lineThick"] = 0.08
+	d["endThick"] = 0.25
 	d["scale"] = 1.0            -- global multiplier
 	d["depth"] = 0.0            -- 0 = flat
+	d["lift"] = 0.05            -- raised off its plane, so it does not z-fight with the surface it lies on
 	d["units"] = "max"          -- max (Max's display units), mm, cm, m
 	d["unitSuffix"] = true      -- the unit after a length
-	d["unitGap"] = 2.0          -- from the number to the unit, between their outlines
+	d["unitGap"] = 0.4          -- from the number to the unit, between their outlines
 	d["decimals"] = 1.0
 	d["angleDecimals"] = 1.0
 	d["prefixR"] = "R"
@@ -174,7 +175,7 @@ fn AlecDimension_merge a b =
 	d
 )
 
--- the styles a new scene starts with (Dimension - Settings, Save as default); a test points it elsewhere
+-- the styles a new scene starts with (Dimension - Styles, Save as default); a test points it elsewhere
 global AlecDimension_defaultsFile
 if AlecDimension_defaultsFile == undefined do AlecDimension_defaultsFile = getDir #userScripts + "/AlecTools.dimstyles.json"
 
@@ -258,26 +259,14 @@ fn AlecDimension_baseStyle ca =
 	AlecDimension_merge (AlecDimension_standard()) found
 )
 
--- the overrides of the dimension that are on
-fn AlecDimension_overridesOn ca =
-(
-	local all = AlecDimension_fromJson ca.overrides
-	local d = Dictionary #string
-	for k in ca.overridesOn where hasDictValue all k do d[k] = all[k]
-	d
-)
-
--- the sizes used by a build: style value x global multiplier x the dimension's line, end or text multiplier
+-- the sizes used by a build: style value x scale
 struct AlecDimension_Lengths (exo, exe, dle, lineT, endSize, endT, height, gap, unitGap, depth)
 
-fn AlecDimension_sizes st ca =
+fn AlecDimension_sizes st =
 (
 	local g = st["scale"]
-	local l = g * ca.lineMult
-	local e = g * ca.endMult
-	local t = g * ca.textMult
-	AlecDimension_Lengths exo:(st["extOffset"] * l) exe:(st["extBeyond"] * l) dle:(st["lineBeyond"] * l) lineT:(st["lineThick"] * l) \
-		endSize:(st["endSize"] * e) endT:(st["endThick"] * e) height:(st["textHeight"] * t) gap:(st["textGap"] * t) unitGap:(st["unitGap"] * t) depth:(st["depth"] * g)
+	AlecDimension_Lengths exo:(st["extOffset"] * g) exe:(st["extBeyond"] * g) dle:(st["lineBeyond"] * g) lineT:(st["lineThick"] * g) \
+		endSize:(st["endSize"] * g) endT:(st["endThick"] * g) height:(st["textHeight"] * g) gap:(st["textGap"] * g) unitGap:(st["unitGap"] * g) depth:(st["depth"] * g)
 )
 
 -- text
@@ -737,6 +726,18 @@ fn AlecDimension_buildBaseline node ca st sz =
 
 -- material
 
+-- the viewport wire color of a style: a bright hue picked from its name, the same for every dimension of that style
+fn AlecDimension_styleWireColor name =
+(
+	local h = 0
+	for i = 1 to name.count do h = mod (h * 31 + bit.charAsInt name[i]) 9973
+	local c = color 255 0 0
+	c.hue = mod (h * 97) 256
+	c.saturation = 200
+	c.value = 230
+	c
+)
+
 -- a swatch color (sRGB) in the rendering space (OCIO modes), 0-255
 fn AlecDimension_renderColor c =
 (
@@ -773,13 +774,15 @@ fn AlecDimension_material hex =
 fn AlecDimension_data node = if classOf node.baseObject == Editable_Poly then custAttributes.get node.baseObject AlecDimension_def
 
 -- empties the dimension's poly and fills it again from its attribute; keeps the style used as resolved.
--- helper: false for a preview, which makes no settings helper; base: the style values to build with instead of its style's
-fn AlecDimension_build node helper:true base:undefined =
+-- helper: false for a preview, which makes no settings helper; base: the style values to build with instead of its style's;
+-- over: the overrides (JSON) to build with instead of its own
+fn AlecDimension_build node helper:true base:undefined over:undefined =
 (
 	local ca = AlecDimension_data node
 	if base == undefined do base = AlecDimension_baseStyle ca
-	local st = AlecDimension_merge base (AlecDimension_overridesOn ca)
-	local sz = AlecDimension_sizes st ca
+	if over == undefined do over = ca.overrides
+	local st = AlecDimension_merge base (AlecDimension_fromJson over)
+	local sz = AlecDimension_sizes st
 	local n = polyop.getNumVerts node
 	if n > 0 do polyop.deleteVerts node #{1..n}
 	local texts = case ca.dimKind of
@@ -800,9 +803,11 @@ fn AlecDimension_build node helper:true base:undefined =
 		t[1].transform = t[2] * node.transform
 		polyop.attach node t[1]
 	)
+	if st["lift"] != 0 do polyop.moveVert node #all [0, 0, st["lift"]]
 	ca.resolved = AlecDimension_toJson base
 	if helper do AlecDimension_settingsNode()
 	node.material = AlecDimension_material st["color"]
+	node.wirecolor = AlecDimension_styleWireColor ca.styleName
 	-- seen by the camera only: no shadows cast or received, not in reflections or refractions
 	node.castShadows = false
 	node.receiveShadows = false
@@ -825,4 +830,151 @@ fn AlecDimension_create kind frame points offset:0.0 direction:1 styleName:"Stan
 	ca.offset = offset
 	ca.direction = direction
 	AlecDimension_build node helper:helper
+)
+
+-- style copy: the scene's styles copied for a caddy to change (Dimension - Styles; Save to style and New style from this of the edit
+-- caddy). styles: name -> values (on top of Standard); origin: name -> its name in the scene ("" for a new one); before: the scene's
+-- styles; shown: the dimensions built with the copy (unrecorded); nodes, names: dimensions given a style of the copy, their
+-- overrides cleared
+struct AlecDimension_StyleCopy (styles, origin, before, shown, nodes, names)
+
+fn AlecDimension_dimensions = for n in objects where AlecDimension_data n != undefined collect n
+
+fn AlecDimension_selectedDimensions = for n in selection where AlecDimension_data n != undefined collect n
+
+-- the copy made again from the scene's styles, no dimension given a style
+fn AlecDimension_styleCopyReset c =
+(
+	c.styles = Dictionary #string
+	c.origin = Dictionary #string
+	for k in c.before.keys do
+	(
+		c.styles[k] = AlecDimension_merge c.before[k] (Dictionary #string)
+		c.origin[k] = k
+	)
+	c.nodes = #()
+	c.names = #()
+)
+
+fn AlecDimension_styleCopyOpen =
+(
+	local scene = AlecDimension_styles()
+	if not hasDictValue scene "Standard" do scene["Standard"] = AlecDimension_standard()
+	local c = AlecDimension_StyleCopy before:(Dictionary #string) shown:#()
+	for k in scene.keys do c.before[k] = AlecDimension_merge (AlecDimension_standard()) scene[k]
+	AlecDimension_styleCopyReset c
+	c
+)
+
+fn AlecDimension_styleCopyNames c = sort (for k in c.styles.keys collect k)
+
+-- the scene name a style called name takes: its own when the scene had it and no style of the copy holds it now, else none
+fn AlecDimension_styleCopyFreshOrigin c name =
+(
+	local taken = for k in c.origin.keys where c.origin[k] == name collect k
+	if hasDictValue c.before name and taken.count == 0 then name else ""
+)
+
+-- a new style called name with the values given
+fn AlecDimension_styleCopyAdd c name values =
+(
+	c.origin[name] = AlecDimension_styleCopyFreshOrigin c name
+	c.styles[name] = AlecDimension_merge values (Dictionary #string)
+)
+
+fn AlecDimension_styleCopyRename c old new =
+(
+	c.styles[new] = c.styles[old]
+	c.origin[new] = c.origin[old]
+	removeDictValue c.styles old
+	removeDictValue c.origin old
+	for i = 1 to c.names.count where c.names[i] == old do c.names[i] = new
+)
+
+-- a style deleted: its dimensions go to Standard
+fn AlecDimension_styleCopyDelete c name =
+(
+	removeDictValue c.styles name
+	removeDictValue c.origin name
+	for i = 1 to c.names.count where c.names[i] == name do c.names[i] = "Standard"
+)
+
+-- the style of the copy a scene dimension has: the one given to it, else its style or its new name, Standard when it was deleted;
+-- undefined when its style is not one of the scene's
+fn AlecDimension_styleCopyStyleFor c node =
+(
+	local i = findItem c.nodes node
+	if i > 0 then c.names[i] else
+	(
+		local was = (AlecDimension_data node).styleName
+		local found = for k in c.origin.keys where c.origin[k] == was collect k
+		if found.count > 0 then found[1] else if hasDictValue c.before was then "Standard"
+	)
+)
+
+-- the scene's dimensions of a style of the copy
+fn AlecDimension_styleCopyUsers c name = for n in AlecDimension_dimensions() where AlecDimension_styleCopyStyleFor c n == name collect n
+
+-- dimensions given a style of the copy, their overrides cleared
+fn AlecDimension_styleCopyAssign c nodes name =
+(
+	for n in nodes do
+	(
+		local i = findItem c.nodes n
+		if i == 0 then
+		(
+			append c.nodes n
+			append c.names name
+		)
+		else c.names[i] = name
+	)
+)
+
+-- the overrides (JSON) a dimension has under the copy
+fn AlecDimension_styleCopyOverrides c node =
+(
+	if findItem c.nodes node > 0 then "{}" else (AlecDimension_data node).overrides
+)
+
+-- the dimensions of the copy's styles called names rebuilt with the copy, unrecorded; skip: left alone
+fn AlecDimension_styleCopyPreview c names skip:#() =
+(
+	with undo off for n in AlecDimension_dimensions() where findItem skip n == 0 do
+	(
+		local name = AlecDimension_styleCopyStyleFor c n
+		if name != undefined and findItem names name > 0 do
+		(
+			appendIfUnique c.shown n
+			AlecDimension_build n helper:false base:c.styles[name] over:(AlecDimension_styleCopyOverrides c n)
+		)
+	)
+	redrawViews()
+)
+
+-- the dimensions built with the copy back as the scene has them, unrecorded
+fn AlecDimension_styleCopyRestore c =
+(
+	with undo off for n in c.shown where isValidNode n do AlecDimension_build n helper:false
+	c.shown = #()
+	redrawViews()
+)
+
+-- the copy into the helper, inside the caller's undo (restored first, so an undo brings back what was there before): a dimension
+-- given a style, or whose style was renamed, deleted or changed, is rebuilt; skip: left alone
+fn AlecDimension_styleCopyWrite c skip:#() =
+(
+	(AlecDimension_settingsNode()).alecDimStyles = AlecDimension_toJson c.styles
+	for n in AlecDimension_dimensions() where findItem skip n == 0 do
+	(
+		local ca = AlecDimension_data n
+		local was = ca.styleName
+		local now = AlecDimension_styleCopyStyleFor c n
+		local i = findItem c.nodes n
+		if now != undefined and (i > 0 or now != was or AlecDimension_toJson c.styles[now] != AlecDimension_toJson c.before[was]) do
+		(
+			ca.styleName = now
+			if i > 0 do ca.overrides = "{}"
+			AlecDimension_build n
+		)
+	)
 )

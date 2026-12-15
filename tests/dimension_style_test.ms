@@ -1,4 +1,4 @@
--- Dimension build: units, text, text not upside down, overrides and multipliers, depth, rebuild with the helper deleted.
+-- Dimension build: units, text, text not upside down, overrides (Scale too), depth, rebuild with the helper deleted.
 fileIn (getFilenamePath (getThisScriptFilename()) + "dimension_common.ms")
 
 global D_a = D_linear [100, 0, 0] 20
@@ -36,7 +36,7 @@ global D_gapWidth = fn gapWidth s gap =
 (
 	local st = AlecDimension_standard()
 	st["unitGap"] = gap
-	local t = AlecDimension_textNode s st (AlecDimension_sizes st D_ca)
+	local t = AlecDimension_textNode s st (AlecDimension_sizes st)
 	local w = AlecDimension_textWidth t
 	delete t
 	w
@@ -73,28 +73,19 @@ AlecDimension_build D_back2
 D_tv = for v in D_textVerts D_back2 collect v * D_back2.transform
 T_check "flip: text on the other side" ((D_rangeY D_tv)[2] < -20)
 
--- overrides and multipliers
+-- overrides
 D_override D_a "endType" "tick"
 global D_h0 = (D_rangeY (D_textVerts D_a))
 D_h0 = D_h0[2] - D_h0[1]
 D_ca.overrides = AlecDimension_toJson (Dictionary #string #("textHeight", 14.0))
-D_ca.overridesOn = #()
 AlecDimension_build D_a
 global D_h = D_rangeY (D_textVerts D_a)
-T_check "override off: no change" (T_near (D_h[2] - D_h[1]) D_h0)
-D_ca.overridesOn = #("textHeight")
+T_check "override: text twice as tall" (T_near (D_h[2] - D_h[1]) (2 * D_h0) tol:0.05)
+D_ca.overrides = AlecDimension_toJson (Dictionary #string #("scale", 2.0))
 AlecDimension_build D_a
 D_h = D_rangeY (D_textVerts D_a)
-T_check "override on: text twice as tall" (T_near (D_h[2] - D_h[1]) (2 * D_h0) tol:0.05)
-D_ca.overridesOn = #()
-D_ca.textMult = 2.0
-D_ca.lineMult = 2.0
-AlecDimension_build D_a
-D_h = D_rangeY (D_textVerts D_a)
-T_check "text multiplier: twice as tall" (T_near (D_h[2] - D_h[1]) (2 * D_h0) tol:0.05)
-T_check "line multiplier: wider and longer extension lines" (D_hasVert (D_lineVerts D_a) [-0.25, 3, 0] and D_hasVert (D_lineVerts D_a) [0.25, 25, 0])
-D_ca.textMult = D_ca.lineMult = 1.0
-D_ca.overridesOn = #("textPos")
+T_check "Scale override: text twice as tall" (T_near (D_h[2] - D_h[1]) (2 * D_h0) tol:0.05)
+T_check "Scale override: wider and longer extension lines" (D_hasVert (D_lineVerts D_a) [-0.25, 3, 0] and D_hasVert (D_lineVerts D_a) [0.25, 25, 0])
 D_ca.overrides = AlecDimension_toJson (Dictionary #string #("textPos", "centered"))
 AlecDimension_build D_a
 T_check "centered: line broken at the text" ((for v in D_lineVerts D_a where abs (v.x - 50) < 3 and abs (v.y - 20) < 1 collect v).count == 0)
@@ -107,6 +98,11 @@ D_override D_a "depth" 2.0
 global D_bb = nodeGetBoundingBox D_a D_a.transform
 T_check "depth: solid of the depth, closed" (T_near D_bb[1].z 0 and T_near D_bb[2].z 2.0 tol:0.02 and (polyop.getOpenEdges D_a).numberSet == 0)
 T_check "depth: attribute kept" (AlecDimension_data D_a != undefined)
+global D_l = D_linear [100, -50, 0] 20
+global D_lz = for v in D_verts D_l collect v.z
+D_override D_l "lift" 0.3
+global D_lv = D_verts D_l
+T_check "lift: every vert raised by it" (D_lz.count == D_lv.count and (for i = 1 to D_lz.count where not T_near D_lv[i].z (D_lz[i] + 0.3) collect i).count == 0)
 
 -- rebuild with the helper deleted
 global D_sh = AlecDimension_settingsNode()
@@ -118,6 +114,9 @@ D_styles["Big"] = D_big
 D_sh.alecDimStyles = AlecDimension_toJson D_styles
 global D_g = D_linear [100, 0, 0] 20 style:"Big"
 T_check "style Big: used" (T_near (D_maxX (D_lineVerts D_g)) 102.5)
+global D_g2 = D_linear [100, 50, 0] 20 style:"Big"
+T_check "wire color: same style, same color" (D_g.wirecolor == D_g2.wirecolor)
+T_check "wire color: other style, other color" (D_g.wirecolor != D_a.wirecolor)
 global D_gCount = polyop.getNumVerts D_g
 D_sh.isFrozen = false
 delete D_sh

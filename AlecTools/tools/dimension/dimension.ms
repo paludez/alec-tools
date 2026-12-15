@@ -46,11 +46,12 @@ global AlecDimension_faceEdges = #()          -- of the face under the mouse
 global AlecDimension_baseNode = undefined     -- the baseline that further clicks add points to
 
 -- what the edit can change on a dimension (its properties are named as the attribute's; kind is only read)
-struct AlecDimension_State (kind, styleName, tm, pts, offset, direction, overrides, overridesOn, lineMult, endMult, textMult, textOverride, \
-	prefix, suffix, textRotate, textFlip, textTilt)
+struct AlecDimension_State (kind, styleName, tm, pts, offset, direction, overrides, textOverride, prefix, suffix, textRotate, textFlip, \
+	textTilt)
 
--- nodes, their states before and now, moved: the transforms were changed, pick: the viewport pick asked for
-struct AlecDimension_Edit (nodes, originals, pending, moved = false, pick = undefined, shown = undefined)
+-- nodes, their states before and now, moved: the transforms were changed, pick: the viewport pick asked for, styles: the style
+-- copy Save to style and New style from this change (undefined until one of them is used)
+struct AlecDimension_Edit (nodes, originals, pending, moved = false, pick = undefined, shown = undefined, styles = undefined)
 
 fn AlecDimension_title group = case group of
 (
@@ -202,18 +203,17 @@ fn AlecDimension_stateOf node =
 (
 	local ca = AlecDimension_data node
 	AlecDimension_State kind:ca.dimKind styleName:ca.styleName tm:node.transform pts:(for p in ca.pts collect p) offset:ca.offset direction:ca.direction \
-		overrides:ca.overrides overridesOn:(for k in ca.overridesOn collect k) lineMult:ca.lineMult endMult:ca.endMult \
-		textMult:ca.textMult textOverride:ca.textOverride prefix:ca.prefix suffix:ca.suffix textRotate:ca.textRotate \
+		overrides:ca.overrides textOverride:ca.textOverride prefix:ca.prefix suffix:ca.suffix textRotate:ca.textRotate \
 		textFlip:ca.textFlip textTilt:ca.textTilt
 )
 
 fn AlecDimension_copyState s =
 	AlecDimension_State kind:s.kind styleName:s.styleName tm:s.tm pts:(s.pts + #()) offset:s.offset direction:s.direction overrides:s.overrides \
-		overridesOn:(s.overridesOn + #()) lineMult:s.lineMult endMult:s.endMult textMult:s.textMult textOverride:s.textOverride \
-		prefix:s.prefix suffix:s.suffix textRotate:s.textRotate textFlip:s.textFlip textTilt:s.textTilt
+		textOverride:s.textOverride prefix:s.prefix suffix:s.suffix textRotate:s.textRotate textFlip:s.textFlip textTilt:s.textTilt
 
--- the state into the dimension, rebuilt; its transform too only when transform is true
-fn AlecDimension_write node s transform:false =
+-- the state into the dimension, rebuilt (base: the style values to build with, undefined: its style's); its transform too only
+-- when transform is true
+fn AlecDimension_write node s transform:false base:undefined =
 (
 	if isValidNode node do
 	(
@@ -225,17 +225,13 @@ fn AlecDimension_write node s transform:false =
 		ca.offset = s.offset
 		ca.direction = s.direction
 		ca.overrides = s.overrides
-		ca.overridesOn = s.overridesOn
-		ca.lineMult = s.lineMult
-		ca.endMult = s.endMult
-		ca.textMult = s.textMult
 		ca.textOverride = s.textOverride
 		ca.prefix = s.prefix
 		ca.suffix = s.suffix
 		ca.textRotate = s.textRotate
 		ca.textFlip = s.textFlip
 		ca.textTilt = s.textTilt
-		AlecDimension_build node
+		AlecDimension_build node base:base
 	)
 )
 
@@ -668,13 +664,86 @@ fn AlecDimension_createClick viewPt worldPt snapped =
 
 -- edit
 
+-- the style values an edited state is built with: its style in the session's style copy, else undefined (the scene's)
+fn AlecDimension_editBase s =
+(
+	local c = AlecDimension_session.styles
+	if c != undefined and hasDictValue c.styles s.styleName then c.styles[s.styleName]
+)
+
 -- shows the states on the dimensions (transform: their transforms too)
 fn AlecDimension_editShow states transform:false =
 (
 	local sess = AlecDimension_session
 	sess.shown = states
 	if transform do sess.moved = true
-	with undo off for i = 1 to sess.nodes.count do AlecDimension_write sess.nodes[i] states[i] transform:sess.moved
+	with undo off for i = 1 to sess.nodes.count do
+		AlecDimension_write sess.nodes[i] states[i] transform:sess.moved base:(AlecDimension_editBase states[i])
+)
+
+-- the session's style copy, made at its first use
+fn AlecDimension_editCopy =
+(
+	local sess = AlecDimension_session
+	if sess.styles == undefined do sess.styles = AlecDimension_styleCopyOpen()
+	sess.styles
+)
+
+-- the session's style copy dropped, the other dimensions it showed on back as they were; gives the copy (undefined: none)
+fn AlecDimension_editDropCopy =
+(
+	local c = AlecDimension_session.styles
+	AlecDimension_session.styles = undefined
+	if c != undefined do AlecDimension_styleCopyRestore c
+	c
+)
+
+-- the style names the edit offers: the session's style copy's, else the scene's
+fn AlecDimension_editStyleNames =
+(
+	local c = AlecDimension_session.styles
+	if c == undefined then AlecDimension_styleNames() else AlecDimension_styleCopyNames c
+)
+
+-- the style values of the first edited dimension, without its overrides
+fn AlecDimension_editStyle =
+(
+	local sess = AlecDimension_session
+	local base = AlecDimension_editBase sess.pending[1]
+	if base == undefined then AlecDimension_baseStyle (AlecDimension_data sess.nodes[1]) else base
+)
+
+-- the look of the first edited dimension: its style values with its overrides
+fn AlecDimension_editLook = AlecDimension_merge (AlecDimension_editStyle()) (AlecDimension_fromJson AlecDimension_session.pending[1].overrides)
+
+-- Save to style: the first edited dimension's overrides go into its style (in the style copy, written at OK); the edited
+-- dimensions of that style are left with none, its other dimensions show it
+fn AlecDimension_editSaveToStyle =
+(
+	local sess = AlecDimension_session
+	local s = sess.pending[1]
+	local name = s.styleName
+	local look = AlecDimension_editLook()
+	local c = AlecDimension_editCopy()
+	if hasDictValue c.styles name then c.styles[name] = look else AlecDimension_styleCopyAdd c name look
+	for p in sess.pending where p.styleName == name do p.overrides = "{}"
+	AlecDimension_editShow sess.pending
+	AlecDimension_styleCopyPreview c #(name) skip:sess.nodes
+)
+
+-- New style from this: the first edited dimension's look becomes the style name (in the style copy, written at OK); every edited
+-- dimension gets it, with no overrides
+fn AlecDimension_editNewStyle name =
+(
+	local sess = AlecDimension_session
+	local look = AlecDimension_editLook()
+	AlecDimension_styleCopyAdd (AlecDimension_editCopy()) name look
+	for p in sess.pending do
+	(
+		p.styleName = name
+		p.overrides = "{}"
+	)
+	AlecDimension_editShow sess.pending
 )
 
 fn AlecDimension_editOpen nodes =
@@ -695,18 +764,15 @@ fn AlecDimension_editOverride key enabled value =
 (
 	for s in AlecDimension_session.pending do
 	(
-		local i = findItem s.overridesOn key
-		if enabled then
-		(
-			local d = AlecDimension_fromJson s.overrides
-			d[key] = value
-			s.overrides = AlecDimension_toJson d
-			if i == 0 do append s.overridesOn key
-		)
-		else if i > 0 do deleteItem s.overridesOn i
+		local d = AlecDimension_fromJson s.overrides
+		if enabled then d[key] = value else removeDictValue d key
+		s.overrides = AlecDimension_toJson d
 	)
 	AlecDimension_editShow AlecDimension_session.pending
 )
+
+-- Clear overrides: every edited dimension follows its style again
+fn AlecDimension_editClearOverrides = AlecDimension_editSet "overrides" "{}"
 
 -- for the caddy, from the first dimension: the style values in use, the overridden keys and the dimension's own values, as JSON
 fn AlecDimension_editInfo =
@@ -714,11 +780,15 @@ fn AlecDimension_editInfo =
 	local sess = AlecDimension_session
 	local s = sess.pending[1]
 	local d = Dictionary #string
-	d["style"] = AlecDimension_merge (AlecDimension_baseStyle (AlecDimension_data sess.nodes[1])) (AlecDimension_overridesOn s)
+	local over = AlecDimension_fromJson s.overrides
+	d["style"] = AlecDimension_editLook()
+	local names = ""
+	for k in AlecDimension_editStyleNames() do names += (if names == "" then "" else "|") + k
+	d["styleNames"] = names
 	local on_ = ""
-	for k in s.overridesOn do on_ += (if on_ == "" then "" else ",") + k
+	for k in over.keys do on_ += (if on_ == "" then "" else ",") + k
 	d["on"] = on_
-	for key in #("styleName", "lineMult", "endMult", "textMult", "textOverride", "prefix", "suffix", "textRotate", "textFlip", "textTilt") do
+	for key in #("styleName", "textOverride", "prefix", "suffix", "textRotate", "textFlip", "textTilt") do
 		d[key] = getProperty s (key as name)
 	d["count"] = sess.nodes.count
 	d["kind"] = toLower ((AlecDimension_group s.kind) as string)
@@ -764,13 +834,11 @@ fn AlecDimension_editFaceView =
 	AlecDimension_editShow sess.pending
 )
 
--- a state with the style, overrides, multipliers and text orientation of the state src (of any kind)
+-- a state with the style, overrides and text orientation of the state src (of any kind)
 fn AlecDimension_matchedState s src =
 (
 	local n = AlecDimension_copyState s
-	for key in #(#styleName, #overrides, #lineMult, #endMult, #textMult, #textRotate, #textFlip, #textTilt) do
-		setProperty n key (getProperty src key)
-	n.overridesOn = src.overridesOn + #()
+	for key in #(#styleName, #overrides, #textRotate, #textFlip, #textTilt) do setProperty n key (getProperty src key)
 	n
 )
 
@@ -892,6 +960,7 @@ fn AlecDimension_editClick viewPt worldPt snapped =
 fn AlecDimension_editReset =
 (
 	local sess = AlecDimension_session
+	AlecDimension_editDropCopy()
 	sess.pending = for s in sess.originals collect AlecDimension_copyState s
 	AlecDimension_editShow sess.pending
 	redrawViews()
@@ -904,10 +973,15 @@ fn AlecDimension_editAccept =
 	if sess != undefined do
 	(
 		AlecTools_releaseSnaps()
+		local c = AlecDimension_editDropCopy()
 		AlecDimension_editShow sess.originals
 		local label = AlecDimension_title AlecDimension_kind
+		-- the styles first: an edited dimension may have a style that is new in them
 		undo label on
+		(
+			if c != undefined do AlecDimension_styleCopyWrite c skip:sess.nodes
 			for i = 1 to sess.nodes.count do AlecDimension_write sess.nodes[i] sess.pending[i] transform:sess.moved
+		)
 		AlecDimension_session = undefined
 		redrawViews()
 	)
@@ -931,6 +1005,7 @@ fn AlecDimension_editEnd =
 	if AlecDimension_session != undefined do
 	(
 		AlecTools_releaseSnaps()
+		AlecDimension_editDropCopy()
 		AlecDimension_editShow AlecDimension_session.originals
 		AlecDimension_session = undefined
 		redrawViews()

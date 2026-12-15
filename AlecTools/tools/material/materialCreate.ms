@@ -530,7 +530,7 @@ fn AlecCreate_placeFromFiles view files spot =
 	made
 )
 
--- VRayMtl from files: over the Slate view it fills the selected VRayMtl, else makes a new one; over a viewport the new one goes to the
+-- VRayMtl from Files: over the Slate view it fills the selected VRayMtl, else makes a new one; over a viewport the new one goes to the
 -- selected objects
 fn AlecCreate_fromFiles files inSme spot =
 (
@@ -585,19 +585,18 @@ fn AlecCreate_add kind className inSme =
 	item
 )
 
--- the presets: #(name, #(property, value, ...)) for a VRayMtl. Colors are in the rendering space (0.7 = 178.5, docs/verified/materials.md)
+-- the presets: #(name, #(property, value, ...)) for a VRayMtl. Colors are in the rendering space (0.8 = 204, docs/verified/materials.md)
 fn AlecCreate_presets =
 (
-	local w7 = color 178.5 178.5 178.5
-	local w9 = color 229.5 229.5 229.5
+	local w8 = color 204 204 204
 	#(
-		#("White 0.7 matte", #(#Diffuse, w7, #Reflection, black)),
-		#("White 0.7 shiny", #(#Diffuse, w7, #Reflection, white, #reflection_glossiness, 1.0)),
-		#("White 0.7 glossy 0.7", #(#Diffuse, w7, #Reflection, white, #reflection_glossiness, 0.7)),
-		#("Metal shiny", #(#Diffuse, w9, #reflection_metalness, 1.0, #Reflection, white, #reflection_glossiness, 1.0)),
-		#("Metal glossy 0.7", #(#Diffuse, w9, #reflection_metalness, 1.0, #Reflection, white, #reflection_glossiness, 0.7)),
+		#("White matte", #(#Diffuse, w8, #Reflection, black)),
+		#("White shiny", #(#Diffuse, w8, #Reflection, white, #reflection_glossiness, 1.0)),
+		#("White rough", #(#Diffuse, w8, #Reflection, white, #reflection_glossiness, 0.7)),
+		#("Metal shiny", #(#Diffuse, w8, #reflection_metalness, 1.0, #Reflection, white, #reflection_glossiness, 1.0)),
+		#("Metal rough", #(#Diffuse, w8, #reflection_metalness, 1.0, #Reflection, white, #reflection_glossiness, 0.7)),
 		#("Glass shiny", #(#Diffuse, black, #Reflection, white, #Refraction, white, #refraction_ior, 1.5, #reflection_glossiness, 1.0, #refraction_glossiness, 1.0)),
-		#("Glass glossy 0.7", #(#Diffuse, black, #Reflection, white, #Refraction, white, #refraction_ior, 1.5, #reflection_glossiness, 0.7, #refraction_glossiness, 0.7))
+		#("Glass frosted", #(#Diffuse, black, #Reflection, white, #Refraction, white, #refraction_ior, 1.5, #reflection_glossiness, 1.0, #refraction_glossiness, 0.7))
 	)
 )
 
@@ -620,15 +619,25 @@ fn AlecCreate_findMaterial name =
 	if found.count == 0 then undefined else found[1]
 )
 
--- the preset's material: the one of that name already there, else a new VRayMtl with the preset's values
-fn AlecCreate_preset name =
+-- name, or name + " 2", " 3", ... when a material of that name is already there
+fn AlecCreate_freeName name =
 (
-	local found = AlecCreate_findMaterial name
+	local n = 1
+	local free = name
+	while AlecCreate_findMaterial free != undefined do free = name + " " + ((n += 1) as string)
+	free
+)
+
+-- the preset's material: the one of that name already there, else a new VRayMtl with the preset's values; fresh: always a new one, under a
+-- free name (Ctrl+click)
+fn AlecCreate_preset name fresh:false =
+(
+	local found = if fresh then undefined else AlecCreate_findMaterial name
 	if found != undefined then found
 	else
 	(
 		local values = (for p in AlecCreate_presets() where p[1] == name collect p[2])[1]
-		local item = VRayMtl name:name
+		local item = VRayMtl name:(AlecCreate_freeName name)
 		for i = 1 to values.count by 2 do setProperty item values[i] values[i + 1]
 		item
 	)
@@ -645,13 +654,14 @@ fn AlecCreate_selectPreset name =
 	there
 )
 
--- the preset's node goes at spot, or next to the selection when it is undefined, as one undo step
-fn AlecCreate_presetToSme name spot =
+-- the preset's node goes at spot, or next to the selection when it is undefined, as one undo step; fresh: a new copy
+fn AlecCreate_presetToSme name spot fresh:false =
 (
 	local view = AlecCreate_activeView()
 	local pos = if spot == undefined then AlecCreate_nodePosition view (view.GetSelectedNodes()) else spot
-	undo "Create Material" on AlecCreate_placeNode view (AlecCreate_preset name) pos
-	displayTempPrompt ("Create: " + name) 3000
+	local item = AlecCreate_preset name fresh:fresh
+	undo "Create Material" on AlecCreate_placeNode view item pos
+	displayTempPrompt ("Create: " + item.name) 3000
 )
 
 -- the Slate view Alt+click shows item in: the active view when it has the item, else another view that has it, else the view "Alec Tools"
@@ -688,7 +698,7 @@ fn AlecCreate_columns =
 (
 	#(
 		#("Presets", for p in AlecCreate_presets() collect #(p[1], "preset", "VRayMtl")),
-		#("Materials", #(#("VRayMtl", "material", "VRayMtl"), #("VRayMtl from files", "files", "VRayMtl"),
+		#("Materials", #(#("VRayMtl", "material", "VRayMtl"), #("VRayMtl from Files", "files", "VRayMtl"),
 			#("OpenPBR", "material", "OpenPBR_Material"), #("Multi/Sub", "material", "Multimaterial"))),
 		#("Maps", #(#("VRayBitmap", "bitmaps", "VRayBitmap"), #("VRayColor", "map", "VRayColor"), #("VRayNoiseTex", "map", "VRayNoiseTex"),
 			#("Noise", "map", "Noise"), #("Gradient Ramp", "map", "Gradient_Ramp"), #("Triplanar", "map", "VRayTriplanarTex"),

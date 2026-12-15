@@ -329,9 +329,9 @@ for child in #(true, false) do
 	AlecDimension_editOpen #(CP_dim)
 	python.ExecuteFile (AlecTools_path "tools/dimension/dimensionCaddy.py")
 	T_check "Dimension edit buttons Reset OK Cancel, help" ((CP_py "cp_buttons()") == "cancel|ok|reset" and (CP_py "cp_help()") == 1)
-	AlecDimension_editSet "textMult" 2.0
+	AlecDimension_editSet "textRotate" 30.0
 	CP_escTest "Dimension edit" "DimensionLinear" child
-	T_check "Dimension edit Esc puts it back" ((AlecDimension_data CP_dim).textMult == 1.0 and AlecDimension_session == undefined)
+	T_check "Dimension edit Esc puts it back" ((AlecDimension_data CP_dim).textRotate == 0.0 and AlecDimension_session == undefined)
 )
 
 for child in #(true, false) do
@@ -339,9 +339,10 @@ for child in #(true, false) do
 	AlecDimensionSettings_open()
 	python.ExecuteFile (AlecTools_path "tools/dimension/dimensionSettingsCaddy.py")
 	T_check "Dimension Settings buttons Reset OK Cancel, help" ((CP_py "cp_buttons()") == "cancel|ok|reset" and (CP_py "cp_help()") == 1)
+	local endBefore = AlecDimensionSettings_copy.styles["Standard"]["endSize"]
 	AlecDimensionSettings_set "Standard" "endSize" 9.0
 	CP_escTest "Dimension Settings" "DimensionSettings" child
-	T_check "Dimension Settings Esc drops the changes" (AlecDimensionSettings_styles == undefined and (AlecDimension_styles())["Standard"]["endSize"] == 3.0)
+	T_check "Dimension Settings Esc drops the changes" (AlecDimensionSettings_copy == undefined and (AlecDimension_styleCopyOpen()).before["Standard"]["endSize"] == endBefore)
 )
 AlecDimensionSettings_open()
 python.ExecuteFile (AlecTools_path "tools/dimension/dimensionSettingsCaddy.py")

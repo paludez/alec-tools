@@ -19,7 +19,7 @@ T_check "ordinate: base line past both ends" (D_minX DB_lines < -50 and D_maxX D
 T_check "ordinate: marks on the far side of the base line" ((D_rangeY DB_lines)[2] > 30 + DB_st["endSize"] - 0.01)
 T_check "ordinate: a text at every point" (D_maxX (D_textVerts DB_o) > 250 and D_minX (D_textVerts DB_o) > -50)
 global DB_s = AlecDimension_create "baseline" (matrix3 1) #([0, 0, 0], [250, 0, 0], [100, 0, 0]) offset:20.0
-global DB_step = AlecDimension_stackStep (AlecDimension_sizes DB_st (AlecDimension_data DB_s))
+global DB_step = AlecDimension_stackStep (AlecDimension_sizes DB_st)
 T_check "stacked: the second line one step out" ((D_rangeY (D_lineVerts DB_s))[2] > 20 + DB_step)
 T_check "stacked: the nearest point on the first line" (D_hasVert (D_lineVerts DB_s) [100, 20 + DB_st["lineThick"] / 2, 0] \
 	or D_hasVert (D_lineVerts DB_s) [100, 20 - DB_st["lineThick"] / 2, 0])
@@ -64,9 +64,9 @@ clearSelection()
 AlecDimension_editOpen #(DB_c)
 AlecDimension_editSet "kind" "baseline"
 T_check "edit: the look changes live" ((AlecDimension_data DB_c).dimKind == "baseline")
-AlecDimension_editSet "textMult" 2.0
+AlecDimension_editSet "textRotate" 30.0
 AlecDimension_editReset()
-T_check "edit Reset: the old values, still open" ((AlecDimension_data DB_c).dimKind == "ordinate" and (AlecDimension_data DB_c).textMult == 1.0 and AlecDimension_session != undefined)
+T_check "edit Reset: the old values, still open" ((AlecDimension_data DB_c).dimKind == "ordinate" and (AlecDimension_data DB_c).textRotate == 0.0 and AlecDimension_session != undefined)
 AlecDimension_editEnd()
 
 -- the caddies: Reset, OK, Cancel in the title band

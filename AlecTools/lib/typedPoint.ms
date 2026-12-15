@@ -29,17 +29,17 @@ struct AlecTools_PointState
 	typed = undefined,       -- the point the text being typed gives, shown in place of the mouse's until a send or a click
 	snap = undefined,        -- the snap that gave it, for the mark
 	mouse = undefined,       -- #(viewPoint, worldPoint, snapped) of the last move
-	sub = undefined,         -- a pick: #face, #three (the UCS), #mid, #fraction, #bbox, #int, #filter (the next point), #base (a base),
-	                         -- #para, #ext (a line)
+	sub = undefined,         -- a pick: #face, #three (the UCS), #mid, #fraction, #bbox, #int, #filter, #pp, #ac, #av, #fc (the next
+	                         -- point), #base (a base), #para, #ext (a line)
 	factor = 0.5,            -- m, fr: where between the 2 clicks the point lands
 	fractionAsked = false,   -- fr: the value is typed next
 	intLines = #(),          -- i: the lines picked so far, #(a, b) world
 	filter = "",             -- .x ...: the UCS coordinates the 1st click gives ("x", "xy" ...)
-	subPoints = #(),         -- D: the points clicked so far
+	subPoints = #(),         -- the pick's points clicked so far
 	faceLines = #(),         -- F: the edges of the face under the mouse
 	last = "",               -- the last input taken, for the history line
-	hoverLine = undefined,   -- pa: the edge or spline segment under the mouse
-	hoverPoint = undefined,  -- bb: the center of the object under the mouse
+	hoverLine = undefined,   -- i, pa, x, pp: the edge or spline segment a click would take
+	hoverPoint = undefined,  -- bb, fc: the center of the object or face under the mouse
 	lockDir = undefined,     -- <45, p, pa: the direction the next point goes along (world, unit), either way
 	lockText = "",           -- its name in the prompt
 	fromBase = undefined,    -- f: the base point the next typed point is taken from
@@ -59,8 +59,10 @@ global AlecTools_ptUcsCommands = #(#("e", #face), #("n", #three), #("w", #world)
 -- word. Group 3: the filters
 global AlecTools_ptWords = #(#("m", #mid, "Mid", "Midpoint between 2 points", 1), #("f", #base, "From", "From a base point", 1),
 	#("bb", #bbox, "BBox", "BBox center", 1), #("fr", #fraction, "Fraction", "Fraction between 2 points", 1),
-	#("i", #int, "Int", "Intersection of 2 lines", 1), #("pa", #para, "Para", "Parallel", 2),
-	#("x", #ext, "Ext", "Extension of an edge", 2), #(".x", #filter, ".x", "X from the 1st point", 3),
+	#("i", #int, "Int", "Intersection of 2 lines", 1), #("ac", #ac, "Arc ctr", "Circle center by 3+ points", 1),
+	#("av", #av, "Avg", "Average of points", 1), #("fc", #fc, "Face ctr", "Center of a face", 1),
+	#("pa", #para, "Para", "Parallel", 2), #("x", #ext, "Ext", "Extension of a line", 2),
+	#("pp", #pp, "Perp to", "Perpendicular onto a line", 2), #(".x", #filter, ".x", "X from the 1st point", 3),
 	#(".y", #filter, ".y", "Y from the 1st point", 3), #(".z", #filter, ".z", "Z from the 1st point", 3),
 	#(".xy", #filter, ".xy", "XY from the 1st point", 3), #(".xz", #filter, ".xz", "XZ from the 1st point", 3),
 	#(".yz", #filter, ".yz", "YZ from the 1st point", 3))

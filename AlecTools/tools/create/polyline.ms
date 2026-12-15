@@ -8,7 +8,9 @@
 --   U undo a point (back to the start point), W UCS world, E UCS from a face, N UCS from 3 points, T the drawing plane Top, Front,
 --   Left of the UCS in turn, through the last point, R Ortho, Polar, free in turn, D 2D, 2.5D, 3D in turn, Z the Point menu.
 --   Point options, typed words + Enter (AlecPolyline_words): m halfway between 2 clicks, f From a base point (then @x,y or @d<a),
---   bb the center of an object's bounds, p perpendicular to the last segment, pa parallel to a clicked edge or spline segment,
+--   bb the center of an object's bounds, p perpendicular to the last segment, pa parallel to a line (an edge, a straight spline
+--   segment or 2 points, as for i, x, pp), pp the foot of the perpendicular onto a line, ac a circle's center by 3+ clicks, av the
+--   average of clicks (both: Enter or right click), fc the center of a clicked face,
 --   fr a value (0.25, 1/3) then 2 clicks: the point at that fraction from the 1st, i where 2 lines meet in the drawing plane (an edge
 --   or 2 clicks each), x on the extension of a clicked edge (a number or a click), .x .y .z .xy .xz .yz the named UCS coordinates
 --   from a 1st click, the rest from a 2nd.
@@ -29,7 +31,7 @@ AlecTools_closeCaddy()
 global AlecPolyline_commands = #(#("c", #close), #("l", #length), #("u", #undo))
 -- point options: the shared ones (lib/typedPoint.ms) and p, before pa
 global AlecPolyline_words = AlecTools_ptWords + #()
-insertItem #("p", #perp, "Perp", "Perpendicular", 2) AlecPolyline_words 6
+insertItem #("p", #perp, "Perp", "Perpendicular", 2) AlecPolyline_words ((for i = 1 to AlecPolyline_words.count where AlecPolyline_words[i][2] == #para collect i)[1])
 
 global AlecPolyline_frame = undefined      -- the object's pivot: the drawing plane at the start point
 
