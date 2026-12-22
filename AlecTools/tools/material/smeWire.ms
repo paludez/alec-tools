@@ -26,7 +26,7 @@ fn AlecSmeWire_used source target =
 -- the source goes into input index of the target
 fn AlecSmeWire_connect source target index =
 (
-	with undo "SME Wire" on
+	with undo "Material - SME Wire" on
 	(
 		if AlecSmeWire_isMap source then setSubTexmap target index (AlecTools_mapOutput source)
 		else setSubMtl target index source
@@ -37,8 +37,8 @@ fn AlecSmeWire_connect source target index =
 fn AlecSmeWire_offer wire source target =
 (
 	local names = AlecSmeWire_inputs source target
-	if refs.DependencyLoopTest source target then AlecTools_hint "SME Wire: that node already feeds the selected one"
-	else if names.count == 0 then AlecTools_hint "SME Wire: that node has no input for the selected one"
+	if refs.DependencyLoopTest source target then AlecTools_hint "Material - SME Wire: that node already feeds the selected one"
+	else if names.count == 0 then AlecTools_hint "Material - SME Wire: that node has no input for the selected one"
 	else wire.offer source target names (AlecSmeWire_used source target)
 )
 
@@ -59,20 +59,20 @@ fn AlecSmeWire_hovered view wire =
 
 fn AlecSmeWire_run =
 (
-	if not sme.isOpen() then AlecTools_hint "SME Wire: open the Slate Material Editor first"
+	if not sme.isOpen() then AlecTools_hint "Material - SME Wire: open the Slate Material Editor first"
 	else
 	(
 		local view = sme.GetView sme.activeView
 		local selected = view.GetSelectedNodes()
-		if selected.count == 0 then AlecTools_hint "SME Wire: select a node first"
-		else if selected.count > 1 then AlecTools_hint ("SME Wire: " + selected.count as string + " nodes are selected, select only one")
+		if selected.count == 0 then AlecTools_hint "Material - SME Wire: select a node first"
+		else if selected.count > 1 then AlecTools_hint ("Material - SME Wire: " + selected.count as string + " nodes are selected, select only one")
 		else
 		(
 			local source = selected[1]
 			local wire = python.import "smeWire"
 			local target = AlecSmeWire_hovered view wire
 			if target != undefined and target != source.reference then AlecSmeWire_offer wire source.reference target
-			else if not wire.start() do AlecTools_hint "SME Wire: hold the mouse over the node to connect to"
+			else if not wire.start() do AlecTools_hint "Material - SME Wire: hold the mouse over the node to connect to"
 		)
 	)
 )

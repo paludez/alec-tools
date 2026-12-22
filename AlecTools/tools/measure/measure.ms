@@ -73,7 +73,7 @@ fn AlecMeasure_buildOverlay points area:false =
 
 fn AlecMeasure_prompt points area =
 (
-	local text = "Measure: " + (if points.count == 0 then "click the first point" else "click point " + (points.count as string))
+	local text = "Measure - Distance: " + (if points.count == 0 then "click the first point" else "click point " + (points.count as string))
 	if area then
 	(
 		if points.count > 2 do

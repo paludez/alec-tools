@@ -318,19 +318,19 @@ fn AlecLightConverter_setRenderer job target =
 
 fn AlecLightConverter_report job =
 (
-	local summary = "Lights: " + job.converted as string + " converted, " + job.portals as string + " portals, " \
+	local summary = job.converted as string + " converted, " + job.portals as string + " portals, " \
 		+ job.skies as string + " sun/sky listed, " + job.skipped as string + " skipped"
-	AlecTools_report summary job.log
+	AlecTools_report "Convert - Lights" summary job.log
 )
 
 fn AlecLightConverter_execute s =
 (
-	if not (AlecTools_hasVRay() and AlecTools_hasArnold()) then displayTempPrompt "Lights: needs both V-Ray and Arnold installed" 4000
-	else if (AlecLightConverter_inputNodes s).count == 0 then displayTempPrompt "Lights: no lights to convert" 3000
+	if not (AlecTools_hasVRay() and AlecTools_hasArnold()) then AlecTools_say "Convert - Lights" "needs both V-Ray and Arnold installed" error:true
+	else if (AlecLightConverter_inputNodes s).count == 0 then AlecTools_say "Convert - Lights" "no lights to convert" error:true
 	else
 	(
 		local job = AlecLightConverter_Job settings:s
-		undo "Lights" on (AlecLightConverter_convertAll job)
+		undo "Convert - Lights" on (AlecLightConverter_convertAll job)
 		if s.setRenderer do AlecLightConverter_setRenderer job s.target
 		AlecLightConverter_report job
 	)

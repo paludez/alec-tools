@@ -289,10 +289,10 @@ class MoveToLayerPopup(QtWidgets.QFrame):
         self.close()
         if rt.selection.count == 0:
             rt.AlecMoveToLayer_makeCurrent(layer)
-            rt.displayTempPrompt("Move to Layer: current layer set to " + layer_name(layer), 3000)
+            rt.AlecTools_say("Layer - Move To", "current layer set to " + layer_name(layer))
         else:
             count = rt.AlecMoveToLayer_move(rt.selection, layer)
-            rt.displayTempPrompt("Move to Layer: %d objects moved to %s" % (count, layer_name(layer)), 3000)
+            rt.AlecTools_say("Layer - Move To", "%d objects moved to %s" % (count, layer_name(layer)))
         rt.redrawViews()
 
     # Enter on the tree is a left click on the highlighted layer; a right button pressed on a row is taken here

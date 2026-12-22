@@ -295,7 +295,7 @@ fn AlecUnsubdivide_accept =
 	AlecUnsubdivide_removePreview sess
 	AlecUnsubdivide_restore sess
 	local node = sess.node
-	undo "Unsubdivide" on
+	undo "Model - Unsubdivide" on
 	(
 		local eng = AlecUnsubdivide_getEngine()
 		local maps = AlecUnsubdivide_cageMaps sess

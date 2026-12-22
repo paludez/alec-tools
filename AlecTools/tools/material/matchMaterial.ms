@@ -14,29 +14,28 @@ fn AlecMatchMaterial_assign targets source =
 	local mat = AlecMatchMaterial_sourceMaterial source
 	if mat != undefined do
 	(
-		undo "Match Material" on
+		undo "Material - Match" on
 			for obj in targets do obj.material = mat
 		completeRedraw()
 	)
 	mat != undefined
 )
 
-fn AlecMatchMaterial_pickSource = pickObject message:"Match Material: pick the source object"
+fn AlecMatchMaterial_pickSource = pickObject message:"Material - Match: pick the source object"
 
 fn AlecMatchMaterial_run =
 (
 	if selection.count == 0 then
-		displayTempPrompt "Match Material: select something first" 3000
+		AlecTools_say "Material - Match" "select something first" error:true
 	else
 	(
 		local targets = selection as array
-		local source = AlecTools_withPickTag "Match Material: click the source object" AlecMatchMaterial_pickSource
+		local source = AlecTools_withPickTag "Material - Match: click the source object" AlecMatchMaterial_pickSource
 		if source != undefined do
 		(
 			local mat = AlecMatchMaterial_sourceMaterial source
-			displayTempPrompt (
-				if AlecMatchMaterial_assign targets source then ("Match Material: " + mat.name + " assigned to " + targets.count as string + " objects")
-				else "Match Material: the picked object has no material") 3000
+			if AlecMatchMaterial_assign targets source then AlecTools_say "Material - Match" (mat.name + " assigned to " + targets.count as string + " objects")
+			else AlecTools_say "Material - Match" "the picked object has no material" error:true
 		)
 	)
 )

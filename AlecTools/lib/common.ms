@@ -1,5 +1,19 @@
 -- Shared helpers for Alec Tools. Every lib/*.ms is loaded by AlecTools_load before the macros.
 
+-- our own icons (made by tools/build_icons.ps1), as :/AlecTools/<Macro>.svg, before the macros that name them. Registered from memory, so
+-- the file stays free while Max runs; the bytes must outlive the registration and are what takes the old icons out at a reload
+python.Execute "
+import sys
+from PySide6 import QtCore
+from pymxs import runtime as rt
+if hasattr(sys, 'AlecTools_icons'):
+    QtCore.QResource.unregisterResourceData(sys.AlecTools_icons)
+with open(rt.AlecTools_path('icons/AlecTools.rcc'), 'rb') as _f:
+    sys.AlecTools_icons = _f.read()
+if not QtCore.QResource.registerResourceData(sys.AlecTools_icons):
+    print('Alec Tools: the icons did not load')
+"
+
 -- the Python side: lib/ and every group folder of tools/ go on sys.path once here, so a tool's .py imports AlecTools_caddy or any
 -- tools/ module by name; the modules imported by name are reloaded at every load (each after those it imports), so a Reload picks up
 -- their changes. A new module imported by name joins this list, or its changes need a Max restart
@@ -290,10 +304,18 @@ fn AlecTools_mapSource m = if classOf m == MultiOutputChannelTexmapToTexmap and 
 
 fn AlecTools_isUberBitmap m = classOf m == OSLMap and matchPattern m.OSLShaderName pattern:"UberBitmap*"
 
--- the end of a batch tool (the converters): the summary in the Listener with one indented line per detail, and in the prompt
-fn AlecTools_report summary details =
+-- one line in Max's prompt, the tool's name as on its button in front: 3 s, an error 5 s. Gives the line
+fn AlecTools_say name text error:false =
 (
-	format "%\n" summary
+	local line = name + ": " + text
+	displayTempPrompt line (if error then 5000 else 3000)
+	line
+)
+
+-- the end of a batch tool (the converters): the summary in the Listener with one indented line per detail, and in the prompt
+fn AlecTools_report name summary details =
+(
+	format "%: %\n" name summary
 	for line in details do format "  %\n" line
-	displayTempPrompt (summary + " (details in the Listener)") 5000
+	AlecTools_say name (summary + " (details in the Listener)") error:true
 )

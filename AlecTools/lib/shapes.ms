@@ -375,7 +375,7 @@ fn AlecTools_createDraw =
 
 fn AlecTools_createStepPrompt =
 (
-	local head = "Create " + AlecTools_createShape.name + ": "
+	local head = "Create - " + AlecTools_createShape.name + ": "
 	local pivot = if AlecTools_createShape.flat then "C / V = pivot" else "B / C / V = pivot"
 	case AlecTools_createStep of
 	(
@@ -398,7 +398,7 @@ fn AlecTools_createStepPrompt =
 
 fn AlecTools_createPrompt =
 (
-	local head = "Create " + AlecTools_createShape.name + ": "
+	local head = "Create - " + AlecTools_createShape.name + ": "
 	local axisName = #("X", "Y", "Z")[AlecTools_createSubAxis]
 	local measured = if AlecTools_createSubAxis == 3 and AlecTools_createShape.name == "Rectangle" then "Rad" else axisName
 	local point = (AlecTools_createSubPoints.count + 1) as string
@@ -500,7 +500,7 @@ fn AlecTools_createCommit goOn:false =
 	else
 	(
 		-- the label as a variable: a parenthesized expression there is read as the on / off
-		local label = "Create " + AlecTools_createShape.name
+		local label = "Create - " + AlecTools_createShape.name
 		undo label on select (AlecTools_createMake (AlecTools_createBody()) s)
 		if goOn then AlecTools_createNextObject()
 		else

@@ -1,4 +1,4 @@
--- Transform - Move / Rotate / Scale Bar: AutoCAD's MOVE, ROTATE, SCALE and COPY in Max, with Polyline's command line
+-- Transform - Move / Rotate / Scale by Points: AutoCAD's MOVE, ROTATE, SCALE and COPY in Max, with Polyline's command line
 -- (lib/AlecTools_commandBar.py) along the bottom of the active viewport. The selected objects follow the mouse from a base point,
 -- made in one undo. V, O, L (or the mode chips, or another mode's macro) switch the mode, the base kept.
 --   Base point: a click (snaps: S), typed coordinates (10,15 / 10,15,5) or a point option (m, f, bb, fr, i, x, ac, av, fc, filters).
@@ -45,7 +45,7 @@ fn AlecTransformBar_base =
 	else if AlecTransformBar_mode == #scale and AlecTransformBar_ref and AlecTransformBar_refPoints.count > 0 then AlecTransformBar_refPoints[1]
 	else undefined
 
-fn AlecTransformBar_label = case AlecTransformBar_mode of (#rotate: "Rotate Bar"; #scale: "Scale Bar"; default: "Move Bar")
+fn AlecTransformBar_label = case AlecTransformBar_mode of (#rotate: "Transform - Rotate by Points"; #scale: "Transform - Scale by Points"; default: "Transform - Move by Points")
 
 -- Reference on and the old angle / length not given yet
 fn AlecTransformBar_refPicking = AlecTransformBar_ref and AlecTransformBar_refLen == undefined and AlecTransformBar_refPoints.count < 2
@@ -207,7 +207,7 @@ fn AlecTransformBar_clone m =
 fn AlecTransformBar_makeCopy m =
 (
 	AlecTransformBar_dropGhosts()
-	local label = AlecTransformBar_label() + " Copy"
+	local label = AlecTransformBar_label() + ": Copy"
 	undo label on select (AlecTransformBar_clone m)
 )
 
@@ -443,7 +443,7 @@ fn AlecTransformBar_run mode =
 (
 	AlecTools_closeCaddy()
 	AlecTransformBar_reset mode
-	if AlecTransformBar_nodes.count == 0 then displayTempPrompt (AlecTransformBar_label() + ": select something first") 3000
+	if AlecTransformBar_nodes.count == 0 then AlecTools_say (AlecTransformBar_label()) "select something first" error:true
 	else
 	(
 		AlecTools_ucsSetPlane #top

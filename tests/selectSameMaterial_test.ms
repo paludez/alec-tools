@@ -1,6 +1,7 @@
 -- Select Same Material: the material of the first selected object and all its sub-materials (Multi/Sub-Object, nested, VRayBlendMtl when installed).
 
 fileIn (AlecTools_path "tools/material/selectSameMaterial.ms")
+fileIn (AlecTools_path "tools/material/matchMaterial.ms")
 
 fn SSM_box mat =
 (
@@ -89,6 +90,12 @@ fn SSM_run =
 		T_check "VRayBlendMtl: blend, base and coat users" (SSM_sameSet (selection as array) #(blendBox, vABox, vBBox))
 		delete #(blendBox, vABox, vBBox)
 	)
+
+	-- every message and undo entry carries the macro's name
+	T_check "say: tool name in front" (AlecTools_say "Material - Match" "done" == "Material - Match: done")
+	AlecMatchMaterial_assign #(noneBox) aBox
+	local undoNames = theHold.getUndoNames()
+	T_check "match: undo entry has the macro's name" (findItem undoNames "Material - Match" != 0)
 
 	delete #(multiBox, aBox, aBox2, cBox, dBox, bBox, noneBox)
 

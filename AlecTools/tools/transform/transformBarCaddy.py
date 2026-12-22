@@ -1,4 +1,4 @@
-"""Transform - Move / Rotate / Scale Bar command line (tools/transform/transformBar.ms): the shared command bar
+"""Transform - Move / Rotate / Scale by Points command line (tools/transform/transformBar.ms): the shared command bar
 (lib/AlecTools_commandBar.py) with the mode chips (Move, Rotate, Scale), Copy (lit while on), Reference (Rotate,
 Scale: on from the start), Pivot (Scale with Reference, at any step), the help, OK and Cancel."""
 

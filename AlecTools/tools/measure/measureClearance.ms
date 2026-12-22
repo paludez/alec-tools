@@ -68,9 +68,9 @@ fn AlecMeasureClearance_buildOverlay measures =
 fn AlecMeasureClearance_prompt m inward =
 (
 	local tail = " | " + (if inward then "Inward" else "Outward") + ", Ctrl = Outward/Inward | click = keep | right click or Esc = end and clear"
-	if m == undefined then "Measure Clearance: move over a surface" + tail
-	else if m[2] == undefined then "Measure Clearance: nothing in front" + tail
-	else "Measure Clearance: " + units.formatValue (distance m[1] m[2]) + tail
+	if m == undefined then "Measure - Clearance: move over a surface" + tail
+	else if m[2] == undefined then "Measure - Clearance: nothing in front" + tail
+	else "Measure - Clearance: " + units.formatValue (distance m[1] m[2]) + tail
 )
 
 -- state of the running command, global so the Ctrl watcher (lib/ctrlKey.ms) can redraw it too:

@@ -9,7 +9,7 @@
   - Reset, OK and Cancel buttons and the help icon.
   - Enter = OK (`ENTER_WATCH = True` when the tool keeps the keyboard in a viewport), right click or Esc = Cancel.
   - BBox and Distribute also take a left click in a viewport as OK and a right click or Esc as Cancel, with no quad menu: after the caddy is shown their `_run` calls `AlecTools_clickLoop()` (`lib/viewportClicks.ms`, a mouse tool). The caddy's `closed()` calls `AlecTools_clickEnd()`, and a pick of its own is wrapped in `AlecTools_clickPause()`.
-- The popups at the mouse (Move, Rotate, Scale, Transform Popup, Material Create) take Enter or a left click in a viewport as accept and a right click as cancel through the `ViewportClicks` class in `lib/AlecTools_caddy.py`.
+- The popups at the mouse (Move / Rotate / Scale Typed, Values, Material Create) take Enter or a left click in a viewport as accept and a right click as cancel through the `ViewportClicks` class in `lib/AlecTools_caddy.py`.
 - Every caddy with a title band has the same buttons at its right end: Reset (`add_reset`, ↺, only when it has defaults), OK (✓, `ok_tip`), Cancel (✕, `cancel_tip`) last; the help icon sits right after the title. Text buttons a caddy needs besides those go in a row at the bottom (`add_footer_button`, the toolbar editor's Apply). A right click on an empty part of such a caddy is Cancel (`RIGHT_CLICK_CANCELS`).
 - Esc on any caddy is Cancel; a subclass adds nothing for it (see `esc.md`).
 - A caddy with value boxes sets `KEY_TOGGLES = True`, so the tool's shortcut closes it while typing.

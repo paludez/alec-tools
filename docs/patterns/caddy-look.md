@@ -4,7 +4,7 @@ One visual language for every caddy. Build from the pieces in `lib/AlecTools_cad
 
 - **Colors:** only `COLORS` (and `AXIS_COLORS` for X / Y / Z). The look is `STYLE`; a caddy adds to it only for widgets `STYLE` lacks (a combo box, a tree).
 - **Title:** the macro's `buttonText`, `Group - Name` (`Create - BBox`, `Settings - Overlays`). The ini `section` may differ and stays as it is (it keeps where the caddy was left).
-- **Title band:** help icon right after the title; Reset ↺ (when there are defaults), OK ✓, Cancel ✕ at the right end. A caddy whose own buttons do the work (`buttons=False`) and the bare popups at the mouse (Move, Rotate, Scale, Transform Popup, Material Create) are the only ones without OK / Cancel. A bar (`AlecTools_commandBar.py`) puts help, ✓, ✕ at the end of its input line.
+- **Title band:** help icon right after the title; Reset ↺ (when there are defaults), OK ✓, Cancel ✕ at the right end. A caddy whose own buttons do the work (`buttons=False`) and the bare popups at the mouse (Move / Rotate / Scale Typed, Values, Material Create) are the only ones without OK / Cancel. A bar (`AlecTools_commandBar.py`) puts help, ✓, ✕ at the end of its input line.
 - **Choices (one of several):** `add_choice`, chips in `chip_grid`: equal columns, a short last line stretches its last chip. Pick `columns` so lines come out full where possible.
 - **Several on / off chips** (X Y Z): `add_toggles`, also `chip_grid`.
 - **One on / off option:** `add_toggle` = `switch` (a small box, blue when on, the text beside it). Never a wide checkable button: it shouts.

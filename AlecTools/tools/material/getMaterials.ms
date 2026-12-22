@@ -12,9 +12,9 @@ fn AlecGetMaterials_run tabName:"Get Materials" =
 (
 	local mats = AlecGetMaterials_selectionMaterials()
 	if selection.count == 0 then
-		displayTempPrompt "Get Materials: select something first" 3000
+		AlecTools_say "Material - Get to SME" "select something first" error:true
 	else if mats.count == 0 then
-		displayTempPrompt "Get Materials: the selection has no materials" 3000
+		AlecTools_say "Material - Get to SME" "the selection has no materials" error:true
 	else
 	(
 		local view = AlecTools_smeView tabName

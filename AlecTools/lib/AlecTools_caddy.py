@@ -378,7 +378,7 @@ class TypedField(LadderMouse, QtWidgets.QLineEdit):
         try:
             value = evaluate(self.text())
         except (SyntaxError, ValueError, ZeroDivisionError):
-            rt.displayTempPrompt("Alec Tools: not a value: " + self.text(), 3000)
+            rt.AlecTools_say("Alec Tools", "not a value: " + self.text(), error=True)
             value = None
         self.clearFocus()
         if value is None:

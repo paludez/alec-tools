@@ -58,7 +58,7 @@ fn AlecPolyline_cancel =
 fn AlecPolyline_finish closed:false =
 (
 	if AlecTools_pt.points.count >= 2 do
-		undo "Polyline" on select (AlecPolyline_build AlecTools_pt.points AlecPolyline_frame closed)
+		undo "Create - Polyline" on select (AlecPolyline_build AlecTools_pt.points AlecPolyline_frame closed)
 	AlecPolyline_cancel()
 )
 

@@ -45,8 +45,8 @@ fn AlecMeasureBBox_prompt node size =
 (
 	local axes = if AlecMeasureBBox_world then "World" else "Local"
 	local tail = " | " + axes + ", Ctrl = World/Local | click = keep | right click or Esc = end and clear"
-	if node == undefined then "Measure BBox: move over an object" + tail
-	else "Measure BBox: " + node.name + "  X " + units.formatValue size.x + "  Y " + units.formatValue size.y + \
+	if node == undefined then "Measure - BBox: move over an object" + tail
+	else "Measure - BBox: " + node.name + "  X " + units.formatValue size.x + "  Y " + units.formatValue size.y + \
 		"  Z " + units.formatValue size.z + tail
 )
 

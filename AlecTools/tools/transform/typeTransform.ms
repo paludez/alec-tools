@@ -273,6 +273,7 @@ fn AlecTypeTransform_apply v =
 fn AlecTypeTransform_usable v = AlecTypeTransform_mode != #scale or (abs v.x > 0.01 and abs v.y > 0.01 and abs v.z > 0.01)
 
 fn AlecTypeTransform_name = case AlecTypeTransform_mode of (#rotate: "Rotate"; #scale: "Scale"; default: "Move")
+fn AlecTypeTransform_label = "Transform - " + AlecTypeTransform_name() + " Typed"
 
 -- what the caddy calls on every change: v is a point3 of scene units, degrees or percents per axis
 fn AlecTypeTransform_preview v =
@@ -287,7 +288,7 @@ fn AlecTypeTransform_accept v =
 	(
 		AlecTypeTransform_prepare()
 		-- a variable as the label: a parenthesized one would be read as the on / off
-		local label = AlecTypeTransform_name()
+		local label = AlecTypeTransform_label()
 		undo label on AlecTypeTransform_applyFromStart v commit:true
 	)
 	else AlecTypeTransform_restore()
@@ -412,12 +413,12 @@ fn AlecTypeTransform_run mode =
 	AlecTools_closeCaddy()
 	AlecTypeTransform_mode = mode
 	AlecTypeTransform_accepted = false
-	local name = AlecTypeTransform_name()
-	if selection.count == 0 then displayTempPrompt (name + ": select something first") 3000
+	local name = AlecTypeTransform_label()
+	if selection.count == 0 then AlecTools_say name "select something first" error:true
 	else
 	(
 		local problem = if AlecTypeTransform_atSubObject() then AlecTypeTransform_beginSub() else AlecTypeTransform_beginObjects()
-		if problem != undefined then displayTempPrompt (name + ": " + problem) 3000
+		if problem != undefined then AlecTools_say name problem error:true
 		else AlecTools_runPython "transform/typeTransformCaddy.py"
 	)
 )

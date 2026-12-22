@@ -316,7 +316,7 @@ fn AlecDistribute_accept =
 	AlecDistribute_stopDrawing()
 	local sess = AlecDistribute_active
 	with undo off (AlecDistribute_restore sess)
-	undo "Distribute" on (AlecDistribute_apply sess)
+	undo "Transform - Distribute" on (AlecDistribute_apply sess)
 	AlecDistribute_active = undefined
 	redrawViews()
 )
@@ -388,19 +388,19 @@ fn AlecDistribute_setAxesOf node =
 )
 
 -- picked in the viewport, among the objects (the anchor) or any object (the axes); right click or Esc keeps the one there was
-fn AlecDistribute_pickAnchorNode = pickObject prompt:"Distribute: pick the anchor among the objects, right click or Esc = cancel" filter:AlecDistribute_isSource
+fn AlecDistribute_pickAnchorNode = pickObject prompt:"Transform - Distribute: pick the anchor among the objects, right click or Esc = cancel" filter:AlecDistribute_isSource
 
-fn AlecDistribute_pickAxesNode = pickObject prompt:"Distribute: pick the object whose axes Local takes, right click or Esc = cancel"
+fn AlecDistribute_pickAxesNode = pickObject prompt:"Transform - Distribute: pick the object whose axes Local takes, right click or Esc = cancel"
 
 fn AlecDistribute_pickAnchor =
 (
-	local node = AlecTools_withPickTag "Distribute: click the anchor object" AlecDistribute_pickAnchorNode
+	local node = AlecTools_withPickTag "Transform - Distribute: click the anchor object" AlecDistribute_pickAnchorNode
 	if isValidNode node then AlecDistribute_setAnchor node else AlecDistribute_updatePreview AlecDistribute_active
 )
 
 fn AlecDistribute_pickAxes =
 (
-	local node = AlecTools_withPickTag "Distribute: click the object whose axes Local takes" AlecDistribute_pickAxesNode
+	local node = AlecTools_withPickTag "Transform - Distribute: click the object whose axes Local takes" AlecDistribute_pickAxesNode
 	if isValidNode node then AlecDistribute_setAxesOf node else AlecDistribute_updatePreview AlecDistribute_active
 )
 
@@ -416,7 +416,7 @@ fn AlecDistribute_open =
 	(
 		local sources = AlecDistribute_sources (selection as array)
 		if sources.count < 2 then
-			displayTempPrompt "Distribute: select at least 2 objects" 3000
+			AlecTools_say "Transform - Distribute" "select at least 2 objects" error:true
 		else
 		(
 			AlecDistribute_active = AlecDistribute_newSession (AlecTools_recallSettings "Distribute" (AlecDistribute_Settings())) sources

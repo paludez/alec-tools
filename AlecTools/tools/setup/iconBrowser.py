@@ -1,4 +1,4 @@
-"""Icon Browser: the icons Max ships with. Pick a source, type to filter by name, click an icon to copy its reference
+"""Icon Browser: the icons Max ships with, and our own. Pick a source, type to filter by name, click an icon to copy its reference
 (it is also printed to the Listener). Opened by the Icon Browser macro.
 
 Qt resources are copied as a path (":/Icons/..."), for Qt widgets; the .rcc themes as the same path Max uses. The icon folders hold bitmap strips (several square
@@ -7,11 +7,23 @@ icons side by side) and single images; a strip icon is copied as "file.bmp #n" (
 
 import os
 
+import AlecTools_caddy
 from pymxs import runtime as rt
 from PySide6 import QtCore, QtGui, QtWidgets
 from qtmax import GetQMaxMainWindow
 
 IMAGE_EXT = (".png", ".svg", ".bmp", ".ico")
+# the caddies' look (lib/AlecTools_caddy.py), and the window, its list and its dropdown in the same colors
+STYLE = AlecTools_caddy.STYLE + """
+QDialog {{ background: {panel}; }}
+QListWidget {{ background: {chip}; border: none; border-radius: 3px; outline: none; }}
+QListWidget::item {{ border-radius: 3px; }}
+QListWidget::item:hover {{ background: {chip_hover}; }}
+QListWidget::item:selected {{ background: {accent}; }}
+QComboBox {{ background: {chip}; color: {text}; border: none; border-radius: 3px; padding: 2px 7px; }}
+QComboBox:hover {{ background: {chip_hover}; }}
+QComboBox QAbstractItemView {{ background: {chip}; color: {text}; selection-background-color: {accent}; }}
+""".format(**AlecTools_caddy.COLORS)
 
 
 # (label, function giving the icons) for the dropdown
@@ -19,13 +31,14 @@ def sources():
     root = rt.getDir(rt.Name("maxroot"))
     ui = os.path.join(root, "UI_ln")
     return [
-        ("Qt resources (Max + plugins)", lambda: qt_icons(":/", skip=(":/qt-project.org", ":/AlecIcons"))),
+        ("Qt resources (Max + plugins)", lambda: qt_icons(":/", skip=(":/qt-project.org", ":/AlecIcons", ":/AlecTools"))),
         ("IconsDark.rcc", lambda: rcc_icons(os.path.join(ui, "IconsDark.rcc"), "/AlecIconsDark", ":/Icons")),
         ("IconsLight.rcc", lambda: rcc_icons(os.path.join(ui, "IconsLight.rcc"), "/AlecIconsLight", None)),
         (":/qt-project.org", lambda: qt_icons(":/qt-project.org")),
         ("UI_ln/IconsDark", lambda: folder_icons(os.path.join(ui, "IconsDark"))),
         ("UI_ln/Icons (light)", lambda: folder_icons(os.path.join(ui, "Icons"))),
         ("User icons", lambda: folder_icons(rt.getDir(rt.Name("userIcons")))),
+        ("Alec Tools", lambda: qt_icons(":/AlecTools")),
     ]
 
 
@@ -83,6 +96,7 @@ class IconBrowser(QtWidgets.QDialog):
     def __init__(self, parent):
         super().__init__(parent)
         self.setAttribute(QtCore.Qt.WA_DeleteOnClose)
+        self.setStyleSheet(STYLE)
         self.sources = sources()
 
         self.source = QtWidgets.QComboBox()
@@ -123,7 +137,7 @@ class IconBrowser(QtWidgets.QDialog):
             item.setToolTip(name)
             item.setData(QtCore.Qt.UserRole, reference)
             self.icons.addItem(item)
-        self.setWindowTitle("Max icons: %s (%d)" % (label, len(entries)))
+        self.setWindowTitle("Icon Browser: %s (%d)" % (label, len(entries)))
         self.apply_filter(self.search.text())
 
     def apply_filter(self, text):

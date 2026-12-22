@@ -99,7 +99,7 @@ fn AlecMeasureAngle_pickPrompt =
 (
 	local what = if AlecMeasureAngle_mode == #faces then "face" else "edge"
 	local n = AlecMeasureAngle_picked.count
-	(if n < 2 then "Measure Angle: click " + what + " " + ((n + 1) as string) + " of 2" else "Measure Angle: click = new measure") + AlecMeasureAngle_promptTail()
+	(if n < 2 then "Measure - Angle: click " + what + " " + ((n + 1) as string) + " of 2" else "Measure - Angle: click = new measure") + AlecMeasureAngle_promptTail()
 )
 
 fn AlecMeasureAngle_pickShow =
@@ -233,7 +233,7 @@ tool AlecMeasureAngle_planeTool
 
 fn AlecMeasureAngle_pickPlaneTool =
 (
-	local text = if AlecMeasureAngle_planeBy == #points then "Measure Angle: click 3 points of the plane" else "Measure Angle: click the face of the plane"
+	local text = if AlecMeasureAngle_planeBy == #points then "Measure - Angle: click 3 points of the plane" else "Measure - Angle: click the face of the plane"
 	startTool AlecMeasureAngle_planeTool snap:#3D prompt:(text + " | right click = cancel")
 )
 

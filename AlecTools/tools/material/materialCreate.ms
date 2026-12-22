@@ -71,12 +71,12 @@ fn AlecCreate_assignTargets =
 fn AlecCreate_assign item =
 (
 	local targets = AlecCreate_assignTargets()
-	if targets.count == 0 then displayTempPrompt "Create: select objects first" 3000
+	if targets.count == 0 then AlecTools_say "Material - Create" "select objects first" error:true
 	else
 	(
-		undo "Create Material" on for o in targets do o.material = item
+		undo "Material - Create" on for o in targets do o.material = item
 		completeRedraw()
-		displayTempPrompt ("Create: " + classOf item as string + " assigned") 3000
+		AlecTools_say "Material - Create" (classOf item as string + " assigned")
 	)
 	item
 )
@@ -162,14 +162,14 @@ fn AlecCreate_canSwap = (AlecCreate_swappable()).count > 0
 fn AlecCreate_swapInputs =
 (
 	local items = AlecCreate_swappable()
-	undo "Swap Inputs" on for item in items do
+	undo "Material - Create: Swap Inputs" on for item in items do
 	(
 		local slots = AlecCreate_slotsOf item
 		local held = getProperty item slots[1]
 		setProperty item slots[1] (getProperty item slots[2])
 		setProperty item slots[2] held
 	)
-	displayTempPrompt "Create: inputs swapped" 3000
+	AlecTools_say "Material - Create" "inputs swapped"
 )
 
 -- the selected nodes that become the inputs of a map of this class, in slot order (left one first); empty when they do not fit
@@ -375,12 +375,12 @@ fn AlecCreate_replacePlaceholder before kind className =
 	else
 	(
 		local item = AlecCreate_make kind className
-		if item == undefined then displayTempPrompt ("Create: " + className + " is not installed") 3000
+		if item == undefined then AlecTools_say "Material - Create" (className + " is not installed") error:true
 		else
 		(
 			AlecCreate_emptySlots item className
-			undo "Create Node" on AlecCreate_placeNode view item spot
-			displayTempPrompt ("Create: " + className + " made") 3000
+			undo "Material - Create" on AlecCreate_placeNode view item spot
+			AlecTools_say "Material - Create" (className + " made")
 		)
 		true
 	)
@@ -504,7 +504,7 @@ fn AlecCreate_collapseMaps view maps =
 fn AlecCreate_fillSelected view target files =
 (
 	local made
-	undo "Fill Material" on
+	undo "Material - Create: Fill Material" on
 	(
 		made = AlecCreate_fillFromFiles target files
 		local pos = AlecCreate_leftOf view target
@@ -521,7 +521,7 @@ fn AlecCreate_placeFromFiles view files spot =
 (
 	local made = AlecCreate_materialFromFiles files
 	local pos = if spot == undefined then AlecCreate_nodePosition view (view.GetSelectedNodes()) else spot
-	undo "Create Material" on
+	undo "Material - Create" on
 	(
 		for i = 1 to made[2].count do view.CreateNode made[2][i] (pos + [0, 200 * i])
 		AlecCreate_placeNode view made[1] pos
@@ -547,9 +547,9 @@ fn AlecCreate_fromFiles files inSme spot =
 		AlecCreate_assign made[1]
 	)
 	if made[2].count > 0 then
-		displayTempPrompt ("Create: not connected: " + (made[2].count as string) + " of " + (files.count as string) + " files, no free slot or the name did not say where (see the Listener)") 4000
-	else displayTempPrompt ("Create: " + (files.count as string) + " files connected") 3000
-	for m in made[2] do format "Create: not connected: %\n" m.name
+		AlecTools_say "Material - Create" ("not connected: " + (made[2].count as string) + " of " + (files.count as string) + " files, no free slot or the name did not say where (see the Listener)") error:true
+	else AlecTools_say "Material - Create" ((files.count as string) + " files connected")
+	for m in made[2] do format "Material - Create: not connected: %\n" m.name
 	made[1]
 )
 
@@ -559,7 +559,7 @@ fn AlecCreate_addBitmaps files spot =
 (
 	local view = AlecCreate_activeView()
 	local items = for file in files collect AlecCreate_loadBitmap file (AlecCreate_textureRole file)
-	undo "Create Node" on
+	undo "Material - Create" on
 	(
 		if spot == undefined then AlecCreate_addToSme items[1] "VRayBitmap" else AlecCreate_placeNode view items[1] spot
 		local first = view.GetNodeByRef items[1]
@@ -567,7 +567,7 @@ fn AlecCreate_addBitmaps files spot =
 		for i = 2 to items.count do view.CreateNode items[i] (pos + [0, 200 * (i - 1)])
 		view.SetSelectedNodes items
 	)
-	displayTempPrompt ("Create: " + (items.count as string) + " bitmaps made") 3000
+	AlecTools_say "Material - Create" ((items.count as string) + " bitmaps made")
 )
 
 -- Add button without the editor's menu: kind is "material" or "map", className a class name; inSme is whether the mouse was over the
@@ -575,11 +575,11 @@ fn AlecCreate_addBitmaps files spot =
 fn AlecCreate_add kind className inSme =
 (
 	local item = AlecCreate_make kind className
-	if item == undefined then displayTempPrompt ("Create: " + className + " is not installed") 3000
+	if item == undefined then AlecTools_say "Material - Create" (className + " is not installed") error:true
 	else if inSme then
 	(
-		undo "Create Node" on AlecCreate_addToSme item className
-		displayTempPrompt ("Create: " + className + " made") 3000
+		undo "Material - Create" on AlecCreate_addToSme item className
+		AlecTools_say "Material - Create" (className + " made")
 	)
 	else if kind == "material" do AlecCreate_assign item
 	item
@@ -660,8 +660,8 @@ fn AlecCreate_presetToSme name spot fresh:false =
 	local view = AlecCreate_activeView()
 	local pos = if spot == undefined then AlecCreate_nodePosition view (view.GetSelectedNodes()) else spot
 	local item = AlecCreate_preset name fresh:fresh
-	undo "Create Material" on AlecCreate_placeNode view item pos
-	displayTempPrompt ("Create: " + item.name) 3000
+	undo "Material - Create" on AlecCreate_placeNode view item pos
+	AlecTools_say "Material - Create" (item.name)
 )
 
 -- the Slate view Alt+click shows item in: the active view when it has the item, else another view that has it, else the view "Alec Tools"

@@ -14,7 +14,7 @@ macroScript SmartHideUnselected
 category:"Alec Tools"
 toolTip:"Visibility - Hide Unselected"
 buttonText:"Visibility - Hide Unselected"
-iconName:":/Icons/MainUI/HideNonselectedCurves_24.png"
+iconName:":/AlecTools/SmartHideUnselected.svg"
 (
 	on execute do
 	(

@@ -4,6 +4,8 @@ $root  = Split-Path $PSScriptRoot -Parent
 $dist  = Join-Path $root 'dist'
 $stage = Join-Path $dist 'stage'
 
+& (Join-Path $PSScriptRoot 'build_icons.ps1')
+
 if (Test-Path $dist) { Remove-Item $dist -Recurse -Force }
 New-Item -ItemType Directory $stage | Out-Null
 

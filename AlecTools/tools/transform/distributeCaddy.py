@@ -107,7 +107,7 @@ class DistributeCaddy(AlecTools_caddy.Caddy):
         if enough:
             self.show_state()
         else:
-            rt.displayTempPrompt("Distribute: fewer than 2 objects left", 3000)
+            rt.AlecTools_say("Transform - Distribute", "fewer than 2 objects left", error=True)
             self.close()
 
     def store(self, refill=False):

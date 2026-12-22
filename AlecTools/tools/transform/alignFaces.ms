@@ -89,7 +89,7 @@ fn AlecAlignFaces_commit target =
 (
 	AlecAlignFaces_shield false
 	AlecAlignFaces_restore()
-	undo "Align Faces" on AlecAlignFaces_applyFromStart target
+	undo "Transform - Align Faces" on AlecAlignFaces_applyFromStart target
 	AlecAlignFaces_committed = true
 )
 
@@ -113,7 +113,7 @@ fn AlecAlignFaces_rubber ov m =
 fn AlecAlignFaces_prompt =
 (
 	local n = AlecAlignFaces_points.count
-	local text = "Align Faces: " + (if n < 3 then "moving plane" else "target plane") + ", "
+	local text = "Transform - Align Faces: " + (if n < 3 then "moving plane" else "target plane") + ", "
 	local steps = #("click the base point", "click a point on the axis", "click a point on the plane")
 	text += steps[n - 3 * (n / 3) + 1]
 	if n >= 3 do text += " | Ctrl = preview on/off (" + (if AlecAlignFaces_previewOn then "on" else "off") + ")"
@@ -211,7 +211,7 @@ tool AlecAlignFaces_tool
 )
 
 fn AlecAlignFaces_pick =
-	startTool AlecAlignFaces_tool snap:#3D prompt:"Align Faces: moving plane, click the base point | right click or Esc = cancel"
+	startTool AlecAlignFaces_tool snap:#3D prompt:"Transform - Align Faces: moving plane, click the base point | right click or Esc = cancel"
 
 -- the moved nodes and where they start; false when there is nothing to move
 fn AlecAlignFaces_begin =
@@ -226,5 +226,5 @@ fn AlecAlignFaces_run =
 (
 	AlecTools_closeCaddy()
 	if AlecAlignFaces_begin() then AlecTools_withSnaps AlecAlignFaces_pick
-	else displayTempPrompt "Align Faces: select something first" 3000
+	else AlecTools_say "Transform - Align Faces" "select something first" error:true
 )

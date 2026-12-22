@@ -1,4 +1,4 @@
-"""Transform Popup (Transform Popup macro): the rows of the toolbar's transform fields in a small caddy at the mouse, like Max's
+"""Transform - Values (TransformPopup macro): the rows of the toolbar's transform fields in a small caddy at the mouse, like Max's
 Transform Type-In. It looks like three caddies stacked with a small gap, Move (W, L), Rotate (W, L) and Scale (% and Size in the scene
 unit), each with its frame and its icon (no title band), but it is one caddy: one toggle, one click away, one position. The rows are
 AlecToolbarFields.TransformFields, so typing, arithmetic, the middle-drag ladder and the right click reset of a box work as on the
@@ -31,7 +31,7 @@ HELP = "\n".join([
     "Left click in a viewport: enter the value and close (the click selects nothing)",
     "Right click in a viewport or on an empty part: cancel, the objects go back to how they were when it opened",
     "Esc, or this tool's shortcut again: cancel",
-    "Shortcut of Move, Rotate, Scale or Material Create: accept and open that one",
+    "Shortcut of Move / Rotate / Scale Typed or Material Create: accept and open that one",
     "Right click on a box: reset it (0, scale 100%); on a row's icon or letter: X, Y, Z together",
     "Middle drag on a box: ladder, left / right picks the step, up / down changes the value",
     "Middle drag on a row's icon or letter: X, Y, Z together",
@@ -208,7 +208,7 @@ class TransformPopup(AlecTools_caddy.ViewportClicks, AlecTools_caddy.Caddy):
         changed = [(node, start) for node, start in self.starts.values() if rt.isValidNode(node) and not same_transform(node.transform, start)]
         if not changed:
             return
-        with pymxs.undo(True, "Transform Popup Cancel"):
+        with pymxs.undo(True, "Transform - Values: Cancel"):
             for node, start in changed:
                 node.transform = start
         rt.redrawViews()

@@ -1,4 +1,4 @@
--- Transform - Move / Rotate / Scale Bar (tools/transform/transformBar.ms): typed base and second point, Polar, a distance toward the
+-- Transform - Move / Rotate / Scale by Points (tools/transform/transformBar.ms): typed base and second point, Polar, a distance toward the
 -- mouse, a base by Mid, Parallel, the live preview, Copy (a copy follows, the original stays), Cancel, Rotate, Scale, Reference.
 fileIn (AlecTools_path "tools/transform/transformBar.ms")
 AlecTools_ucs = matrix3 1

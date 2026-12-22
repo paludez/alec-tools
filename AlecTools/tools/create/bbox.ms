@@ -196,7 +196,7 @@ fn AlecBBox_accept =
 (
 	local sess = AlecBBox_active
 	AlecBBox_removePreview sess
-	undo "BBox" on (AlecBBox_build sess)
+	undo "Create - BBox" on (AlecBBox_build sess)
 	AlecBBox_watchLayer sess
 	AlecBBox_active = undefined
 	redrawViews()
@@ -223,12 +223,12 @@ fn AlecBBox_change each localAxes offset addCopy useLayer refit:false =
 	AlecBBox_updatePreview AlecBBox_active refit:refit
 )
 
-fn AlecBBox_pickAxesNode = pickObject prompt:"BBox: pick the object whose axes the cages take, right click or Esc = cancel" filter:AlecBBox_notPreview
+fn AlecBBox_pickAxesNode = pickObject prompt:"Create - BBox: pick the object whose axes the cages take, right click or Esc = cancel" filter:AlecBBox_notPreview
 
 -- the object whose axes the Local cages take, clicked in the viewport (right click or Esc = keep the one there was)
 fn AlecBBox_pickAnchor =
 (
-	local node = AlecTools_withPickTag "BBox: click the object whose axes the cages take" AlecBBox_pickAxesNode
+	local node = AlecTools_withPickTag "Create - BBox: click the object whose axes the cages take" AlecBBox_pickAxesNode
 	if isValidNode node do
 	(
 		AlecBBox_active.anchor = node
@@ -254,7 +254,7 @@ fn AlecBBox_open =
 	(
 		local sources = AlecBBox_sources (selection as array)
 		if sources.count == 0 then
-			displayTempPrompt "BBox: nothing selected can be measured" 3000
+			AlecTools_say "Create - BBox" "nothing selected can be measured" error:true
 		else
 		(
 			AlecBBox_active = AlecBBox_Session settings:(AlecTools_recallSettings "BBox" (AlecBBox_Settings())) sources:sources \

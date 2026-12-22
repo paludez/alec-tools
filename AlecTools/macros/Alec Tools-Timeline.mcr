@@ -26,7 +26,7 @@ macroScript TimelineStartZero
 category:"Alec Tools"
 toolTip:"Timeline - Start at 0"
 buttonText:"Timeline - Start at 0"
-iconName:":/Icons/StatusBar/ViewControlPanel/HotSpot_24.png"
+iconName:":/AlecTools/TimelineStartZero.svg"
 (
 	on execute do
 	(

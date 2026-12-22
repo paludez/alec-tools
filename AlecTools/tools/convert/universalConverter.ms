@@ -197,18 +197,18 @@ fn AlecUniversalConverter_copyAll job roots =
 
 fn AlecUniversalConverter_report job =
 (
-	AlecTools_report ("Converter: " + job.converted as string + " converted, " + job.unchanged as string + " unchanged, " 		+ job.kept as string + " kept, " + job.containers as string + " with sub-materials walked") job.log
+	AlecTools_report "Convert - Materials" (job.converted as string + " converted, " + job.unchanged as string + " unchanged, " 		+ job.kept as string + " kept, " + job.containers as string + " with sub-materials walked") job.log
 )
 
 fn AlecUniversalConverter_execute s =
 (
 	local roots = AlecUniversalConverter_roots s
-	if s.target == 1 and not AlecTools_hasVRay() then displayTempPrompt "Converter: V-Ray is not installed, no VRayMtl can be made" 4000
-	else if roots.count == 0 then displayTempPrompt "Converter: no materials to convert" 3000
+	if s.target == 1 and not AlecTools_hasVRay() then AlecTools_say "Convert - Materials" "V-Ray is not installed, no VRayMtl can be made" error:true
+	else if roots.count == 0 then AlecTools_say "Convert - Materials" "no materials to convert" error:true
 	else
 	(
 		local job = AlecUniversalConverter_Job settings:s
-		undo "Universal Converter" on
+		undo "Convert - Materials" on
 		(
 			if s.copyMode then AlecUniversalConverter_copyAll job roots
 			else AlecUniversalConverter_replaceAll job roots

@@ -38,7 +38,7 @@ def help_text(mode):
         "Left click in a viewport: accept (the click selects nothing)",
         "Right click (in a viewport or on the caddy): cancel",
         "Esc, or this tool's shortcut again: cancel",
-        "Shortcut of Move, Rotate, Scale, Transform Popup or Material Create: accept and open that one",
+        "Shortcut of Move / Rotate / Scale Typed, Values or Material Create: accept and open that one",
         "Axes: Max's reference coordinate system" + ("; center: Max's Use Center" if mode != "move" else ""),
     ])
 

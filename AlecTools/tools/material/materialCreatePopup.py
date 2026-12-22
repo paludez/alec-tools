@@ -274,7 +274,7 @@ def add(kind, class_name, in_sme, cursor):
     before, placed = make_placeholder(cursor)
     if not (placed and rt.AlecCreate_replacePlaceholder(before, kind, class_name)):
         rt.AlecCreate_add(kind, class_name, True)
-        rt.displayTempPrompt("Create: the mouse was not on an empty spot of the view, the node is next to the selection", 4000)
+        rt.AlecTools_say("Material - Create", "the mouse was not on an empty spot of the view, the node is next to the selection", error=True)
     return None
 
 
@@ -282,7 +282,7 @@ def run():
     in_sme = over_sme()
     AlecTools_caddy.close_all()
     if not rt.AlecTools_hasVRay():
-        rt.displayTempPrompt("Material Create: needs V-Ray (it makes V-Ray GPU materials)", 4000)
+        rt.AlecTools_say("Material - Create", "needs V-Ray (it makes V-Ray GPU materials)", error=True)
         return
     rt.fileIn(rt.AlecTools_path("tools/material/materialCreate.ms"))
     AlecTools_caddy.show(CreatePopup(in_sme))

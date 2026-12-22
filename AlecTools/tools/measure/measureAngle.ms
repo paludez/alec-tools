@@ -96,8 +96,8 @@ fn AlecMeasureAngle_prompt =
 (
 	local tail = AlecMeasureAngle_promptTail()
 	local n = AlecMeasureAngle_fixed.count
-	if n < 4 then "Measure Angle: click point " + ((n + 1) as string) + " of 4 (line " + (if n < 2 then "1" else "2") + ")" + tail
-	else "Measure Angle: click = new measure" + tail
+	if n < 4 then "Measure - Angle: click point " + ((n + 1) as string) + " of 4 (line " + (if n < 2 then "1" else "2") + ")" + tail
+	else "Measure - Angle: click = new measure" + tail
 )
 
 -- the clicked line points, plus the mouse as the end of a line that has only its start, projected when the plane is on

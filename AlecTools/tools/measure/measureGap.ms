@@ -87,13 +87,13 @@ fn AlecMeasureGap_buildOverlay ref other world =
 fn AlecMeasureGap_prompt ref other world =
 (
 	local tail = " | " + (if world then "World" else "Local") + ", Ctrl = World/Local | click = new reference | right click or Esc = end and clear"
-	if ref == undefined then "Measure Gap: click the reference object" + tail
-	else if other == undefined then "Measure Gap: " + ref.name + " -> move over another object" + tail
+	if ref == undefined then "Measure - Gap: click the reference object" + tail
+	else if other == undefined then "Measure - Gap: " + ref.name + " -> move over another object" + tail
 	else
 	(
 		local c = AlecMeasureGap_closest ref other (AlecMeasureGap_frame ref world)
 		local d = c[2] - c[1]
-		"Measure Gap: " + ref.name + " -> " + other.name + "  " + units.formatValue (length d) + \
+		"Measure - Gap: " + ref.name + " -> " + other.name + "  " + units.formatValue (length d) + \
 			"  (X " + units.formatValue (abs d.x) + "  Y " + units.formatValue (abs d.y) + "  Z " + units.formatValue (abs d.z) + ")" + tail
 	)
 )

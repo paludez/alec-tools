@@ -26,12 +26,12 @@ fn AlecSelectSameMaterial_run =
 	(
 		local mat = selection[1].material
 		if mat == undefined then
-			displayTempPrompt "Select Same Material: the first selected object has no material" 3000
+			AlecTools_say "Material - Select Same" "the first selected object has no material" error:true
 		else
 		(
 			local found = AlecSelectSameMaterial_users mat
 			select found
-			displayTempPrompt ("Select Same Material: " + found.count as string + " objects with " + mat.name) 3000
+			AlecTools_say "Material - Select Same" (found.count as string + " objects with " + mat.name)
 		)
 	)
 )

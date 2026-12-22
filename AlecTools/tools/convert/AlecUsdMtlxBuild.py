@@ -13,7 +13,7 @@ from pymxs import runtime as rt
 
 import AlecUsdMtlxRead as mtlx
 
-UNDO_NAME = "USD MaterialX"
+UNDO_NAME = "Convert - USD MaterialX"
 OSL_DIR = os.path.join(rt.getDir(rt.Name("maxRoot")), "OSL")
 # lengths, given in the stage's units
 LENGTHS = ("subsurface_radius", "transmission_depth")
@@ -181,11 +181,11 @@ class Report:
         self.missing = []
 
     def summary(self):
-        return "USD MaterialX: {0} built, {1} skipped, {2} not in the scene (see the Listener)".format(
+        return "{0} built, {1} skipped, {2} not in the scene (see the Listener)".format(
             len(self.built), len(self.skipped), len(self.missing))
 
     def print(self):
-        print("USD MaterialX: " + self.path)
+        print(UNDO_NAME + ": " + self.path)
         for rec, count in self.built:
             print("  {0}: OpenPBR_Material, given to {1} scene material(s)".format(rec.name, count))
             for note in rec.notes:
@@ -223,11 +223,11 @@ def apply(path):
 
 def run():
     last = rt.AlecTools_recallSettings("UsdMaterialX", "")
-    path = rt.getOpenFileName(caption="USD MaterialX: the USD file the scene was imported from", filename=last,
+    path = rt.getOpenFileName(caption="Convert - USD MaterialX: the USD file the scene was imported from", filename=last,
                               types="USD (*.usd;*.usda;*.usdc)|*.usd;*.usda;*.usdc|")
     if path is None:
         return
     rt.AlecTools_rememberSettings("UsdMaterialX", path)
     report = apply(path)
     report.print()
-    rt.displayTempPrompt(report.summary(), 5000)
+    rt.AlecTools_say(UNDO_NAME, report.summary(), error=True)

@@ -18,25 +18,25 @@ fn AlecMoveToLayer_targets nodes =
 fn AlecMoveToLayer_move nodes layer =
 (
 	local targets = AlecMoveToLayer_targets nodes
-	undo "Move to Layer" on
+	undo "Layer - Move To" on
 		for n in targets do layer.addNode n
 	targets.count
 )
 
 -- the popup's eye, undoable; the sublayers of a layer follow it
 fn AlecMoveToLayer_toggleHidden layer =
-	undo "Move to Layer" on layer.isHidden = not layer.isHidden
+	undo "Layer - Move To" on layer.isHidden = not layer.isHidden
 
 -- the layer made current, undoable
 fn AlecMoveToLayer_makeCurrent layer =
-	undo "Move to Layer" on layer.current = true
+	undo "Layer - Move To" on layer.current = true
 
 -- a new layer called name (under parent when parent is not undefined), undoable;
 -- undefined when the name is empty or taken (layer names ignore case)
 fn AlecMoveToLayer_create name parent =
 (
 	local layer
-	if name != "" do undo "Move to Layer" on
+	if name != "" do undo "Layer - Move To" on
 	(
 		layer = LayerManager.newLayerFromName name
 		if layer != undefined and parent != undefined do layer.setParent parent

@@ -449,16 +449,16 @@ fn AlecMapConverter_sources s =
 fn AlecMapConverter_execute s =
 (
 	local maps = AlecMapConverter_sources s
-	if s.target == 2 and not AlecTools_hasVRay() then displayTempPrompt "Map Converter: V-Ray is not installed, no VRayBitmap can be made" 4000
-	else if maps.count == 0 then displayTempPrompt "Map Converter: no bitmaps to convert" 3000
+	if s.target == 2 and not AlecTools_hasVRay() then AlecTools_say "Convert - Maps" "V-Ray is not installed, no VRayBitmap can be made" error:true
+	else if maps.count == 0 then AlecTools_say "Convert - Maps" "no bitmaps to convert" error:true
 	else
 	(
 		local details = #()
-		undo "Map Converter" on
+		undo "Convert - Maps" on
 		(
 			for m in maps do AlecMapConverter_convertOne details m s.target
 		)
-		AlecTools_report ("Map Converter: " + maps.count as string + " converted to " + AlecMapConverter_kindName s.target) details
+		AlecTools_report "Convert - Maps" (maps.count as string + " converted to " + AlecMapConverter_kindName s.target) details
 	)
 )
 
